@@ -1,0 +1,152 @@
+// Prisma Schema for CAMET Backend
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ───────────────────────────────────────────
+
+enum UserRole {
+  student
+  freelancer
+  client
+  founder
+  ambassador
+  moderator
+  admin
+  super_admin
+
+  @@map("user_role")
+}
+
+enum UserStatus {
+  active
+  inactive
+  suspended
+  banned
+  pending
+
+  @@map("user_status")
+}
+
+enum VerificationStatus {
+  unverified
+  pending
+  verified
+  rejected
+
+  @@map("verification_status")
+}
+
+enum CollegeStatus {
+  active
+  inactive
+  pending
+
+  @@map("college_status")
+}
+
+// ─── User ────────────────────────────────────────────
+
+model User {
+  id           Int        @id @default(autoincrement())
+  uuid         String     @unique @default(uuid()) @db.Uuid
+  email        String     @unique @db.VarChar(255)
+  collegeEmail String?    @unique @map("college_email") @db.VarChar(255)
+  passwordHash String     @map("password_hash") @db.VarChar(255)
+  role         UserRole   @default(student)
+  status       UserStatus @default(pending)
+  isVerified   Boolean    @default(false) @map("is_verified")
+  lastLoginAt  DateTime?  @map("last_login_at")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+  deletedAt    DateTime?  @map("deleted_at")
+
+  // Relations
+  profile       Profile?
+  refreshTokens RefreshToken[]
+
+  @@index([email])
+  @@index([role])
+  @@index([status])
+  @@index([deletedAt])
+  @@index([createdAt])
+  @@map("users")
+}
+
+// ─── Profile ─────────────────────────────────────────
+
+model Profile {
+  id                 Int                @id @default(autoincrement())
+  userId             Int                @unique @map("user_id")
+  displayName        String?            @map("display_name") @db.VarChar(100)
+  username           String             @unique @db.VarChar(50)
+  bio                String?            @db.Text
+  avatar             String?            @db.VarChar(500)
+  coverImage         String?            @map("cover_image") @db.VarChar(500)
+  department         String?            @db.VarChar(100)
+  year               Int?
+  collegeId          Int?               @map("college_id")
+  location           String?            @db.VarChar(200)
+  socialLinks        Json?              @default("{}") @map("social_links")
+  skills             String[]           @default([])
+  portfolioLinks     Json?              @default("[]") @map("portfolio_links")
+  verificationStatus VerificationStatus @default(unverified) @map("verification_status")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+
+  // Relations
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  college College? @relation(fields: [collegeId], references: [id], onDelete: SetNull)
+
+  @@index([username])
+  @@index([collegeId])
+  @@index([verificationStatus])
+  @@index([skills])
+  @@map("profiles")
+}
+
+// ─── College ─────────────────────────────────────────
+
+model College {
+  id        Int           @id @default(autoincrement())
+  name      String        @db.VarChar(200)
+  slug      String        @unique @db.VarChar(200)
+  domain    String        @unique @db.VarChar(200)
+  logo      String?       @db.VarChar(500)
+  location  String?       @db.VarChar(200)
+  status    CollegeStatus @default(pending)
+  createdAt DateTime      @default(now()) @map("created_at")
+  updatedAt DateTime      @updatedAt @map("updated_at")
+
+  // Relations
+  profiles Profile[]
+
+  @@index([slug])
+  @@index([domain])
+  @@index([status])
+  @@map("colleges")
+}
+
+// ─── Refresh Token ───────────────────────────────────
+
+model RefreshToken {
+  id        Int       @id @default(autoincrement())
+  token     String    @db.VarChar(500)
+  userId    Int       @map("user_id")
+  expiresAt DateTime  @map("expires_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  revokedAt DateTime? @map("revoked_at")
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}

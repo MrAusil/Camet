@@ -9,8 +9,8 @@ const allowedOrigins: Record<string, string[]> = {
 export const corsConfig = {
   origin: allowedOrigins[env.NODE_ENV] ?? [env.FRONTEND_URL],
   credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID'],
-  exposedHeaders: ['X-Request-ID', 'X-RateLimit-Limit', 'X-RateLimit-Remaining'],
-  maxAge: 86400, // 24 hours preflight cache
-} as const;
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] as string[],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID'] as string[],
+  exposedHeaders: ['X-Request-ID', 'X-RateLimit-Limit', 'X-RateLimit-Remaining'] as string[],
+  maxAge: 86400,
+};

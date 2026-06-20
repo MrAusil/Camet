@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, Prisma } from '@prisma/client';
 import { logger } from '../logging/index.js';
 import { env } from '../config/index.js';
 
@@ -7,7 +7,7 @@ export class PrismaService {
   private _client: PrismaClient;
 
   private constructor() {
-    this._client = new PrismaClient({
+    const baseClient = new PrismaClient({
       log:
         env.NODE_ENV === 'development'
           ? [
@@ -20,35 +20,39 @@ export class PrismaService {
 
     // Query logging in development
     if (env.NODE_ENV === 'development') {
-      this._client.$on('query' as never, (e: { query: string; duration: number }) => {
+      baseClient.$on('query', (e: Prisma.QueryEvent) => {
         logger.debug(`Prisma Query: ${e.query}`, { duration: `${e.duration}ms` });
       });
     }
 
-    // Soft-delete middleware: filter out soft-deleted records by default
-    this._client.$use(async (params, next) => {
-      // For User model, filter soft-deleted records
-      if (params.model === 'User') {
-        if (params.action === 'findMany' || params.action === 'findFirst') {
-          if (!params.args) params.args = {};
-          if (!params.args.where) params.args.where = {};
-          if (params.args.where.deletedAt === undefined) {
-            params.args.where.deletedAt = null;
-          }
-        }
-
-        if (params.action === 'findUnique' || params.action === 'findFirst') {
-          // Convert findUnique to findFirst to allow adding deletedAt filter
-          if (params.action === 'findUnique') {
-            params.action = 'findFirst';
-            const where = params.args?.where ?? {};
-            params.args = { ...params.args, where: { ...where, deletedAt: null } };
-          }
-        }
-      }
-
-      return next(params);
-    });
+    // Use $extends for soft-delete filtering (replaces deprecated $use middleware)
+    this._client = baseClient.$extends({
+      query: {
+        user: {
+          async findMany({ args, query }) {
+            if (!args.where) args.where = {};
+            if (args.where.deletedAt === undefined) {
+              args.where.deletedAt = null;
+            }
+            return query(args);
+          },
+          async findFirst({ args, query }) {
+            if (!args.where) args.where = {};
+            if (args.where.deletedAt === undefined) {
+              args.where.deletedAt = null;
+            }
+            return query(args);
+          },
+          async count({ args, query }) {
+            if (!args.where) args.where = {};
+            if (args.where.deletedAt === undefined) {
+              args.where.deletedAt = null;
+            }
+            return query(args);
+          },
+        },
+      },
+    }) as unknown as PrismaClient;
   }
 
   static getInstance(): PrismaService {
@@ -87,5 +91,4 @@ export class PrismaService {
   }
 }
 
-// Export singleton client for convenience
 export const prisma = PrismaService.getInstance().client;

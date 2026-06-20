@@ -13,7 +13,10 @@ export class RedisService {
       password: redisConfig.password,
       db: redisConfig.db,
       maxRetriesPerRequest: redisConfig.maxRetriesPerRequest,
-      retryStrategy: redisConfig.retryStrategy,
+      retryStrategy(times: number): number | null {
+        if (times > 10) return null;
+        return Math.min(times * 200, 5000);
+      },
       lazyConnect: true,
     });
 
@@ -21,7 +24,7 @@ export class RedisService {
       logger.info('✅ Redis connected successfully');
     });
 
-    this._client.on('error', (error) => {
+    this._client.on('error', (error: Error) => {
       logger.error('❌ Redis connection error', { error: error.message });
     });
 
@@ -29,8 +32,8 @@ export class RedisService {
       logger.warn('Redis connection closed');
     });
 
-    this._client.on('reconnecting', (delay: number) => {
-      logger.info(`Redis reconnecting in ${delay}ms`);
+    this._client.on('reconnecting', () => {
+      logger.info('Redis reconnecting...');
     });
   }
 
@@ -52,7 +55,6 @@ export class RedisService {
       logger.error('Failed to connect to Redis', {
         error: error instanceof Error ? error.message : String(error),
       });
-      // Don't throw — Redis is optional, the app can work without it
       logger.warn('⚠️ Application will continue without Redis cache');
     }
   }

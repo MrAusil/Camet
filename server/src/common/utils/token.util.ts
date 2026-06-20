@@ -14,7 +14,7 @@ export class TokenUtil {
         role: payload.role,
       },
       authConfig.jwt.accessSecret,
-      { expiresIn: authConfig.jwt.accessExpiry },
+      { expiresIn: authConfig.jwt.accessExpiry as jwt.SignOptions['expiresIn'] },
     );
   }
 

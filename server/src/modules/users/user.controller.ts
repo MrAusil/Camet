@@ -51,7 +51,7 @@ export async function getMe(req: Request, res: Response, next: NextFunction): Pr
  */
 export async function getByUuid(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const user = await userService.findByUuid(req.params.uuid!);
+    const user = await userService.findByUuid(req.params.uuid as string);
     ApiResponse.success(res, user);
   } catch (error) {
     next(error);
@@ -124,7 +124,7 @@ export async function updateUser(req: Request, res: Response, next: NextFunction
   try {
     if (!req.user) throw new UnauthorizedError();
     const input = req.body as UpdateUserInput;
-    const user = await userService.update(req.params.uuid!, input, req.user.id);
+    const user = await userService.update(req.params.uuid as string, input, req.user.id);
     ApiResponse.success(res, user);
   } catch (error) {
     next(error);
@@ -153,7 +153,7 @@ export async function updateUser(req: Request, res: Response, next: NextFunction
 export async function deactivateUser(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     if (!req.user) throw new UnauthorizedError();
-    await userService.deactivate(req.params.uuid!, req.user.id);
+    await userService.deactivate(req.params.uuid as string, req.user.id);
     ApiResponse.noContent(res);
   } catch (error) {
     next(error);

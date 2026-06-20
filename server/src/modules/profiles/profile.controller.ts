@@ -77,7 +77,7 @@ export async function updateMyProfile(req: Request, res: Response, next: NextFun
  */
 export async function getByUsername(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const profile = await profileService.findByUsername(req.params.username!);
+    const profile = await profileService.findByUsername(req.params.username as string);
     ApiResponse.success(res, profile);
   } catch (error) {
     next(error);

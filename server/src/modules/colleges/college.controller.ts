@@ -57,7 +57,7 @@ export async function listColleges(req: Request, res: Response, next: NextFuncti
  */
 export async function getBySlug(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const college = await collegeService.findBySlug(req.params.slug!);
+    const college = await collegeService.findBySlug(req.params.slug as string);
     ApiResponse.success(res, college);
   } catch (error) {
     next(error);
@@ -114,7 +114,7 @@ export async function createCollege(req: Request, res: Response, next: NextFunct
 export async function updateCollege(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const input = req.body as UpdateCollegeInput;
-    const college = await collegeService.update(req.params.slug!, input);
+    const college = await collegeService.update(req.params.slug as string, input);
     ApiResponse.success(res, college);
   } catch (error) {
     next(error);

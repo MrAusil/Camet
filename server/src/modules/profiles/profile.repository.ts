@@ -84,7 +84,7 @@ export class ProfileRepository extends BaseRepository<Profile> {
     return { data, total };
   }
 
-  async updateByUserId(userId: number, data: Partial<Profile>): Promise<Profile> {
+  async updateByUserId(userId: number, data: Record<string, unknown>): Promise<Profile> {
     return this.prisma.profile.update({
       where: { userId },
       data,

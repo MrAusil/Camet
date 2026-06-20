@@ -1,4 +1,4 @@
-import Redis from 'ioredis';
+import { Redis } from 'ioredis';
 import { redisConfig } from '../config/index.js';
 import { logger } from '../logging/index.js';
 

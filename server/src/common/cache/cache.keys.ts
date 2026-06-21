@@ -22,13 +22,71 @@ export const CacheKeys = {
   // Session
   session: (userId: number, tokenId: string): string => `${PREFIX}:session:${userId}:${tokenId}`,
   sessionsPattern: (userId: number): string => `${PREFIX}:session:${userId}:*`,
+
+  // ─── Phase 2 ─────────────────────────────────────
+
+  // Category
+  category: (id: number): string => `${PREFIX}:category:${id}`,
+  categoryBySlug: (slug: string): string => `${PREFIX}:category:slug:${slug}`,
+  categoriesTree: (): string => `${PREFIX}:categories:tree`,
+  categoriesPattern: (): string => `${PREFIX}:categor*`,
+
+  // Skill
+  skill: (id: number): string => `${PREFIX}:skill:${id}`,
+  skillBySlug: (slug: string): string => `${PREFIX}:skill:slug:${slug}`,
+  skillsList: (): string => `${PREFIX}:skills:list`,
+  skillsAutocomplete: (prefix: string): string => `${PREFIX}:skills:ac:${prefix}`,
+  skillsPattern: (): string => `${PREFIX}:skill*`,
+
+  // Service
+  service: (id: number): string => `${PREFIX}:service:${id}`,
+  serviceBySlug: (slug: string): string => `${PREFIX}:service:slug:${slug}`,
+  servicesByOwner: (ownerId: number): string => `${PREFIX}:services:owner:${ownerId}`,
+  servicesPattern: (): string => `${PREFIX}:service*`,
+
+  // Order
+  order: (id: number): string => `${PREFIX}:order:${id}`,
+  orderByUuid: (uuid: string): string => `${PREFIX}:order:uuid:${uuid}`,
+  ordersPattern: (): string => `${PREFIX}:order*`,
+
+  // Review
+  reviewsByUser: (userId: number): string => `${PREFIX}:reviews:user:${userId}`,
+  reviewsByService: (serviceId: number): string => `${PREFIX}:reviews:service:${serviceId}`,
+  reviewsPattern: (): string => `${PREFIX}:review*`,
+
+  // Reputation
+  reputation: (userId: number): string => `${PREFIX}:reputation:${userId}`,
+
+  // Bookmark
+  bookmarkCheck: (userId: number, type: string, targetId: number): string =>
+    `${PREFIX}:bookmark:${userId}:${type}:${targetId}`,
+
+  // Collection
+  collection: (id: number): string => `${PREFIX}:collection:${id}`,
+  collectionsPattern: (): string => `${PREFIX}:collection*`,
+
+  // Startup
+  startup: (id: number): string => `${PREFIX}:startup:${id}`,
+  startupsPattern: (): string => `${PREFIX}:startup*`,
+
+  // Campus Hub
+  campusHub: (slug: string): string => `${PREFIX}:campus:${slug}`,
+  campusHubsPattern: (): string => `${PREFIX}:campus*`,
+
+  // Discovery
+  discoverFeed: (feed: string, page: number): string => `${PREFIX}:discover:${feed}:${page}`,
+  discoverPattern: (): string => `${PREFIX}:discover*`,
+
+  // Public Profile
+  publicProfile: (username: string): string => `${PREFIX}:public:${username}`,
+  publicProfilePattern: (): string => `${PREFIX}:public*`,
 } as const;
 
 // TTL durations in seconds
 export const CacheTTL = {
-  SHORT: 60, // 1 minute
-  MEDIUM: 300, // 5 minutes
-  LONG: 3600, // 1 hour
-  DAY: 86400, // 24 hours
-  WEEK: 604800, // 7 days
+  SHORT: 60,       // 1 minute
+  MEDIUM: 300,     // 5 minutes
+  LONG: 3600,      // 1 hour
+  DAY: 86400,      // 24 hours
+  WEEK: 604800,    // 7 days
 } as const;

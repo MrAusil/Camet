@@ -8,7 +8,9 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ─── Enums ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════
+// PHASE 1 ENUMS
+// ═══════════════════════════════════════════════════════
 
 enum UserRole {
   student
@@ -50,7 +52,129 @@ enum CollegeStatus {
   @@map("college_status")
 }
 
-// ─── User ────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════
+// PHASE 2 ENUMS
+// ═══════════════════════════════════════════════════════
+
+enum ServiceStatus {
+  draft
+  published
+  paused
+  archived
+
+  @@map("service_status")
+}
+
+enum PricingType {
+  fixed
+  hourly
+  custom
+
+  @@map("pricing_type")
+}
+
+enum ServiceVisibility {
+  public
+  campus_only
+  private
+
+  @@map("service_visibility")
+}
+
+enum OrderStatus {
+  draft
+  pending_payment
+  active
+  revision_requested
+  submitted
+  completed
+  cancelled
+  disputed
+  refunded
+
+  @@map("order_status")
+}
+
+enum DeliverableType {
+  text
+  file
+  link
+
+  @@map("deliverable_type")
+}
+
+enum ApplicationStatus {
+  pending
+  shortlisted
+  accepted
+  rejected
+  withdrawn
+
+  @@map("application_status")
+}
+
+enum StartupStage {
+  idea
+  mvp
+  beta
+  launched
+  scaling
+
+  @@map("startup_stage")
+}
+
+enum StartupStatus {
+  active
+  paused
+  completed
+  archived
+
+  @@map("startup_status_enum")
+}
+
+enum BookmarkTargetType {
+  service
+  profile
+  project
+  startup
+
+  @@map("bookmark_target_type")
+}
+
+enum FeedEventType {
+  service_published
+  order_completed
+  review_received
+  startup_created
+  application_submitted
+  achievement_earned
+
+  @@map("feed_event_type")
+}
+
+enum AnalyticsEventType {
+  service_view
+  profile_view
+  search
+  click
+  order_placed
+  application_sent
+  bookmark_added
+
+  @@map("analytics_event_type")
+}
+
+enum CollectionVisibility {
+  public
+  private
+  campus_only
+
+  @@map("collection_visibility")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 1 MODELS
+// ═══════════════════════════════════════════════════════
 
 model User {
   id           Int        @id @default(autoincrement())
@@ -66,9 +190,23 @@ model User {
   updatedAt    DateTime   @updatedAt @map("updated_at")
   deletedAt    DateTime?  @map("deleted_at")
 
-  // Relations
+  // Phase 1 Relations
   profile       Profile?
   refreshTokens RefreshToken[]
+
+  // Phase 2 Relations
+  services            Service[]
+  ordersBuying        Order[]              @relation("buyer")
+  ordersSelling       Order[]              @relation("seller")
+  reviewsGiven        Review[]             @relation("reviewer")
+  reviewsReceived     Review[]             @relation("reviewee")
+  reputation          ReputationScore?
+  bookmarks           Bookmark[]
+  collections         Collection[]
+  startupProjects     StartupProject[]
+  startupApplications StartupApplication[]
+  activityFeed        ActivityFeedItem[]
+  analyticsEvents     AnalyticsEvent[]
 
   @@index([email])
   @@index([role])
@@ -77,8 +215,6 @@ model User {
   @@index([createdAt])
   @@map("users")
 }
-
-// ─── Profile ─────────────────────────────────────────
 
 model Profile {
   id                 Int                @id @default(autoincrement())
@@ -110,8 +246,6 @@ model Profile {
   @@map("profiles")
 }
 
-// ─── College ─────────────────────────────────────────
-
 model College {
   id        Int           @id @default(autoincrement())
   name      String        @db.VarChar(200)
@@ -124,15 +258,14 @@ model College {
   updatedAt DateTime      @updatedAt @map("updated_at")
 
   // Relations
-  profiles Profile[]
+  profiles  Profile[]
+  campusHub CampusHub?
 
   @@index([slug])
   @@index([domain])
   @@index([status])
   @@map("colleges")
 }
-
-// ─── Refresh Token ───────────────────────────────────
 
 model RefreshToken {
   id        Int       @id @default(autoincrement())
@@ -149,4 +282,539 @@ model RefreshToken {
   @@index([token])
   @@index([expiresAt])
   @@map("refresh_tokens")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 2 MODELS — CATEGORIES & SKILLS
+// ═══════════════════════════════════════════════════════
+
+model Category {
+  id          Int     @id @default(autoincrement())
+  name        String  @db.VarChar(100)
+  slug        String  @unique @db.VarChar(100)
+  description String? @db.Text
+  icon        String? @db.VarChar(100)
+  parentId    Int?    @map("parent_id")
+  sortOrder   Int     @default(0) @map("sort_order")
+  isActive    Boolean @default(true) @map("is_active")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Self-referencing relation
+  parent   Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children Category[] @relation("CategoryHierarchy")
+
+  // Relations
+  services Service[]
+
+  @@index([parentId])
+  @@index([slug])
+  @@index([isActive])
+  @@index([sortOrder])
+  @@map("categories")
+}
+
+model Skill {
+  id       Int     @id @default(autoincrement())
+  name     String  @unique @db.VarChar(100)
+  slug     String  @unique @db.VarChar(100)
+  category String? @db.VarChar(50)
+  isActive Boolean @default(true) @map("is_active")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  serviceSkills ServiceSkill[]
+  startupSkills StartupSkill[]
+
+  @@index([slug])
+  @@index([name])
+  @@index([category])
+  @@index([isActive])
+  @@map("skills")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 2 MODELS — SERVICES
+// ═══════════════════════════════════════════════════════
+
+model Service {
+  id               Int               @id @default(autoincrement())
+  uuid             String            @unique @default(uuid()) @db.Uuid
+  slug             String            @unique @db.VarChar(300)
+  ownerId          Int               @map("owner_id")
+  title            String            @db.VarChar(200)
+  shortDescription String?           @map("short_description") @db.VarChar(500)
+  description      String            @db.Text
+  categoryId       Int?              @map("category_id")
+  pricingType      PricingType       @default(fixed) @map("pricing_type")
+  status           ServiceStatus     @default(draft)
+  visibility       ServiceVisibility @default(public)
+  thumbnail        String?           @db.VarChar(500)
+  gallery          Json?             @default("[]")
+  videoIntro       String?           @map("video_intro") @db.VarChar(500)
+  tags             String[]          @default([])
+  deliveryTime     Int?              @map("delivery_time")
+  revisions        Int?              @default(0)
+
+  // Stats
+  views        Int @default(0)
+  impressions  Int @default(0)
+  favorites    Int @default(0)
+  ordersCount  Int @default(0) @map("orders_count")
+  ratingAvg    Float @default(0) @map("rating_avg")
+  ratingCount  Int   @default(0) @map("rating_count")
+
+  publishedAt DateTime? @map("published_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  // Relations
+  owner        User                 @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  category     Category?            @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  packages     ServicePackage[]
+  faqs         ServiceFaq[]
+  requirements ServiceRequirement[]
+  skills       ServiceSkill[]
+  orders       Order[]
+
+  @@index([ownerId, status])
+  @@index([categoryId, status])
+  @@index([status, visibility])
+  @@index([slug])
+  @@index([ratingAvg])
+  @@index([ordersCount])
+  @@index([publishedAt])
+  @@index([createdAt])
+  @@index([tags])
+  @@map("services")
+}
+
+model ServicePackage {
+  id           Int    @id @default(autoincrement())
+  serviceId    Int    @map("service_id")
+  name         String @db.VarChar(50) // Basic, Standard, Premium
+  description  String @db.VarChar(500)
+  price        Float
+  deliveryDays Int    @map("delivery_days")
+  revisions    Int    @default(0)
+  features     Json   @default("[]")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  orders  Order[]
+
+  @@index([serviceId])
+  @@map("service_packages")
+}
+
+model ServiceFaq {
+  id        Int    @id @default(autoincrement())
+  serviceId Int    @map("service_id")
+  question  String @db.VarChar(500)
+  answer    String @db.Text
+  sortOrder Int    @default(0) @map("sort_order")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@index([serviceId])
+  @@map("service_faqs")
+}
+
+model ServiceRequirement {
+  id          Int     @id @default(autoincrement())
+  serviceId   Int     @map("service_id")
+  question    String  @db.VarChar(500)
+  type        String  @default("text") @db.VarChar(50) // text, select, multiselect, file
+  required    Boolean @default(false)
+  options     Json?   @default("[]")
+  placeholder String? @db.VarChar(200)
+  sortOrder   Int     @default(0) @map("sort_order")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@index([serviceId])
+  @@map("service_requirements")
+}
+
+model ServiceSkill {
+  id        Int @id @default(autoincrement())
+  serviceId Int @map("service_id")
+  skillId   Int @map("skill_id")
+
+  // Relations
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  skill   Skill   @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([serviceId, skillId])
+  @@map("service_skills")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 2 MODELS — ORDERS
+// ═══════════════════════════════════════════════════════
+
+model Order {
+  id          Int         @id @default(autoincrement())
+  uuid        String      @unique @default(uuid()) @db.Uuid
+  orderNumber String      @unique @map("order_number") @db.VarChar(30)
+  buyerId     Int         @map("buyer_id")
+  sellerId    Int         @map("seller_id")
+  serviceId   Int         @map("service_id")
+  packageId   Int?        @map("package_id")
+  status      OrderStatus @default(draft)
+
+  // Pricing (snapshot at order time)
+  price       Float
+  serviceFee  Float   @default(0) @map("service_fee")
+  totalAmount Float   @map("total_amount")
+
+  // Requirements
+  requirements Json? @default("{}")
+
+  // Timing
+  deliveryDays Int       @map("delivery_days")
+  dueDate      DateTime? @map("due_date")
+  deliveredAt  DateTime? @map("delivered_at")
+  completedAt  DateTime? @map("completed_at")
+  cancelledAt  DateTime? @map("cancelled_at")
+
+  // Notes
+  buyerNote  String? @map("buyer_note") @db.Text
+  sellerNote String? @map("seller_note") @db.Text
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  buyer        User               @relation("buyer", fields: [buyerId], references: [id])
+  seller       User               @relation("seller", fields: [sellerId], references: [id])
+  service      Service            @relation(fields: [serviceId], references: [id])
+  package      ServicePackage?    @relation(fields: [packageId], references: [id])
+  timeline     OrderTimeline[]
+  deliverables OrderDeliverable[]
+  review       Review?
+
+  @@index([buyerId, status])
+  @@index([sellerId, status])
+  @@index([serviceId, status])
+  @@index([status])
+  @@index([orderNumber])
+  @@index([createdAt])
+  @@map("orders")
+}
+
+model OrderTimeline {
+  id      Int    @id @default(autoincrement())
+  orderId Int    @map("order_id")
+  event   String @db.VarChar(100)
+  note    String? @db.Text
+  actorId Int?   @map("actor_id")
+  metadata Json? @default("{}")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([createdAt])
+  @@map("order_timeline")
+}
+
+model OrderDeliverable {
+  id        Int             @id @default(autoincrement())
+  orderId   Int             @map("order_id")
+  type      DeliverableType @default(text)
+  content   String          @db.Text
+  fileName  String?         @map("file_name") @db.VarChar(255)
+  fileUrl   String?         @map("file_url") @db.VarChar(500)
+  fileSize  Int?            @map("file_size")
+  version   Int             @default(1)
+  message   String?         @db.Text
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([version])
+  @@map("order_deliverables")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 2 MODELS — REVIEWS & REPUTATION
+// ═══════════════════════════════════════════════════════
+
+model Review {
+  id              Int    @id @default(autoincrement())
+  uuid            String @unique @default(uuid()) @db.Uuid
+  orderId         Int    @unique @map("order_id")
+  reviewerId      Int    @map("reviewer_id")
+  revieweeId      Int    @map("reviewee_id")
+
+  // Ratings (1–5)
+  rating          Float
+  communication   Float @default(0)
+  quality         Float @default(0)
+  delivery        Float @default(0)
+  professionalism Float @default(0)
+  value           Float @default(0)
+
+  comment String? @db.Text
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  order    Order @relation(fields: [orderId], references: [id])
+  reviewer User  @relation("reviewer", fields: [reviewerId], references: [id])
+  reviewee User  @relation("reviewee", fields: [revieweeId], references: [id])
+
+  @@index([revieweeId])
+  @@index([reviewerId])
+  @@index([rating])
+  @@index([createdAt])
+  @@map("reviews")
+}
+
+model ReputationScore {
+  id              Int   @id @default(autoincrement())
+  userId          Int   @unique @map("user_id")
+
+  ordersCompleted Int   @default(0) @map("orders_completed")
+  avgRating       Float @default(0) @map("avg_rating")
+  responseRate    Float @default(0) @map("response_rate")
+  deliveryRate    Float @default(0) @map("delivery_rate")
+  completionRate  Float @default(0) @map("completion_rate")
+  reviewCount     Int   @default(0) @map("review_count")
+  totalEarnings   Float @default(0) @map("total_earnings")
+  score           Float @default(0)
+
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("reputation_scores")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 2 MODELS — BOOKMARKS & COLLECTIONS
+// ═══════════════════════════════════════════════════════
+
+model Bookmark {
+  id         Int                @id @default(autoincrement())
+  userId     Int                @map("user_id")
+  targetType BookmarkTargetType @map("target_type")
+  targetId   Int                @map("target_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, targetType, targetId])
+  @@index([userId, targetType])
+  @@index([targetType, targetId])
+  @@map("bookmarks")
+}
+
+model Collection {
+  id          Int                  @id @default(autoincrement())
+  uuid        String               @unique @default(uuid()) @db.Uuid
+  userId      Int                  @map("user_id")
+  title       String               @db.VarChar(200)
+  description String?              @db.Text
+  visibility  CollectionVisibility @default(public)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  user  User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items CollectionItem[]
+
+  @@index([userId])
+  @@index([visibility])
+  @@map("collections")
+}
+
+model CollectionItem {
+  id           Int                @id @default(autoincrement())
+  collectionId Int                @map("collection_id")
+  targetType   BookmarkTargetType @map("target_type")
+  targetId     Int                @map("target_id")
+  note         String?            @db.VarChar(500)
+  sortOrder    Int                @default(0) @map("sort_order")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  collection Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+
+  @@unique([collectionId, targetType, targetId])
+  @@index([collectionId])
+  @@map("collection_items")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 2 MODELS — STARTUPS
+// ═══════════════════════════════════════════════════════
+
+model StartupProject {
+  id          Int               @id @default(autoincrement())
+  uuid        String            @unique @default(uuid()) @db.Uuid
+  ownerId     Int               @map("owner_id")
+  title       String            @db.VarChar(200)
+  description String            @db.Text
+  vision      String?           @db.Text
+  stage       StartupStage      @default(idea)
+  status      StartupStatus     @default(active)
+  visibility  ServiceVisibility @default(public)
+  teamSize    Int               @default(1) @map("team_size")
+  positions   Json              @default("[]")
+  campusId    Int?              @map("campus_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  owner        User                 @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  skills       StartupSkill[]
+  applications StartupApplication[]
+
+  @@index([ownerId, status])
+  @@index([stage, status])
+  @@index([campusId])
+  @@index([status, visibility])
+  @@index([createdAt])
+  @@map("startup_projects")
+}
+
+model StartupSkill {
+  id        Int @id @default(autoincrement())
+  projectId Int @map("project_id")
+  skillId   Int @map("skill_id")
+
+  // Relations
+  project StartupProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  skill   Skill          @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, skillId])
+  @@map("startup_skills")
+}
+
+model StartupApplication {
+  id        Int               @id @default(autoincrement())
+  uuid      String            @unique @default(uuid()) @db.Uuid
+  projectId Int               @map("project_id")
+  userId    Int               @map("user_id")
+  message   String            @db.Text
+  portfolio Json?             @default("[]")
+  position  String?           @db.VarChar(100)
+  status    ApplicationStatus @default(pending)
+
+  appliedAt    DateTime  @default(now()) @map("applied_at")
+  respondedAt  DateTime? @map("responded_at")
+
+  // Relations
+  project StartupProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([projectId, status])
+  @@index([userId, status])
+  @@index([status])
+  @@map("startup_applications")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 2 MODELS — CAMPUS HUBS
+// ═══════════════════════════════════════════════════════
+
+model CampusHub {
+  id             Int  @id @default(autoincrement())
+  collegeId      Int  @unique @map("college_id")
+  membersCount   Int  @default(0) @map("members_count")
+  servicesCount  Int  @default(0) @map("services_count")
+  projectsCount  Int  @default(0) @map("projects_count")
+  startupsCount  Int  @default(0) @map("startups_count")
+  ordersCount    Int  @default(0) @map("orders_count")
+  featured       Json @default("[]")
+
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  college College @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+
+  @@map("campus_hubs")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 2 MODELS — ACTIVITY FEED
+// ═══════════════════════════════════════════════════════
+
+model ActivityFeedItem {
+  id        Int           @id @default(autoincrement())
+  userId    Int           @map("user_id")
+  eventType FeedEventType @map("event_type")
+  title     String        @db.VarChar(300)
+  message   String?       @db.VarChar(500)
+  targetType String?      @map("target_type") @db.VarChar(50)
+  targetId   Int?         @map("target_id")
+  metadata  Json?         @default("{}")
+  isRead    Boolean       @default(false) @map("is_read")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, isRead])
+  @@index([eventType])
+  @@index([createdAt])
+  @@map("activity_feed")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 2 MODELS — ANALYTICS
+// ═══════════════════════════════════════════════════════
+
+model AnalyticsEvent {
+  id         Int                @id @default(autoincrement())
+  userId     Int?               @map("user_id")
+  eventType  AnalyticsEventType @map("event_type")
+  targetType String?            @map("target_type") @db.VarChar(50)
+  targetId   Int?               @map("target_id")
+  metadata   Json?              @default("{}")
+  sessionId  String?            @map("session_id") @db.VarChar(100)
+  ip         String?            @db.VarChar(50)
+  userAgent  String?            @map("user_agent") @db.VarChar(500)
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([eventType, createdAt])
+  @@index([userId, eventType])
+  @@index([targetType, targetId])
+  @@index([createdAt])
+  @@map("analytics_events")
 }

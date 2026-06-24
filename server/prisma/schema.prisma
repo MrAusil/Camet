@@ -208,6 +208,27 @@ model User {
   activityFeed        ActivityFeedItem[]
   analyticsEvents     AnalyticsEvent[]
 
+  // Phase 3 Relations
+  conversationsCreated   Conversation[]            @relation("ConversationCreator")
+  conversationMembers    ConversationParticipant[]
+  messagesSent           Message[]                 @relation("MessageSender")
+  messageReactions       MessageReaction[]
+  messagePins            MessagePin[]
+  attachments            Attachment[]
+  notificationsReceived  Notification[]            @relation("NotificationRecipient")
+  notificationsSent      Notification[]            @relation("NotificationSender")
+  notificationSettings   NotificationSetting?
+  presence               UserPresence?
+  mentionsReceived       Mention[]
+  crmContactsOwned       CrmContact[]              @relation("CrmOwner")
+  crmContactsAs          CrmContact[]              @relation("CrmContact")
+  crmNotes               CrmNote[]
+  teamChannelsCreated    TeamChannel[]             @relation("TeamChannelCreator")
+  teamMessages           TeamMessage[]
+  reportsSubmitted       ModerationReport[]        @relation("ReportReporter")
+  reportsResolved        ModerationReport[]        @relation("ReportResolver")
+  moderationActions      ModerationAction[]
+
   @@index([email])
   @@index([role])
   @@index([status])
@@ -697,6 +718,7 @@ model StartupProject {
   owner        User                 @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   skills       StartupSkill[]
   applications StartupApplication[]
+  channels     TeamChannel[]
 
   @@index([ownerId, status])
   @@index([stage, status])
@@ -818,3 +840,479 @@ model AnalyticsEvent {
   @@index([createdAt])
   @@map("analytics_events")
 }
+
+// ═══════════════════════════════════════════════════════
+// PHASE 3 ENUMS
+// ═══════════════════════════════════════════════════════
+
+enum ConversationType {
+  direct
+  group
+  project
+  order
+  startup
+  system
+
+  @@map("conversation_type")
+}
+
+enum ParticipantRole {
+  owner
+  admin
+  member
+  viewer
+
+  @@map("participant_role")
+}
+
+enum MessageType {
+  text
+  image
+  file
+  link
+  system
+  announcement
+  milestone
+  application_update
+  order_update
+
+  @@map("message_type")
+}
+
+enum PresenceStatus {
+  online
+  offline
+  idle
+  busy
+  dnd
+  invisible
+
+  @@map("presence_status")
+}
+
+enum NotificationType {
+  message_received
+  order_created
+  order_updated
+  order_delivered
+  review_received
+  application_submitted
+  application_accepted
+  application_rejected
+  startup_invitation
+  mention
+  achievement_earned
+  referral_reward
+  system_announcement
+  admin_notification
+
+  @@map("notification_type")
+}
+
+enum NotificationPriority {
+  low
+  normal
+  high
+  urgent
+
+  @@map("notification_priority")
+}
+
+enum VirusScanStatus {
+  pending
+  clean
+  infected
+
+  @@map("virus_scan_status")
+}
+
+enum LeadStage {
+  lead
+  prospect
+  client
+  inactive
+
+  @@map("lead_stage")
+}
+
+enum ReportStatus {
+  pending
+  reviewing
+  resolved
+  dismissed
+
+  @@map("report_status")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 3 MODELS — Conversations & Messaging
+// ═══════════════════════════════════════════════════════
+
+model Conversation {
+  id            Int              @id @default(autoincrement())
+  uuid          String           @unique @default(uuid()) @db.VarChar(36)
+  type          ConversationType @default(direct)
+  title         String?          @db.VarChar(200)
+  description   String?          @db.Text
+  avatar        String?          @db.VarChar(500)
+  createdBy     Int              @map("created_by")
+  status        String           @default("active") @db.VarChar(20)
+  lastMessageAt DateTime?        @map("last_message_at")
+  metadata      Json?
+  createdAt     DateTime         @default(now()) @map("created_at")
+  updatedAt     DateTime         @updatedAt @map("updated_at")
+
+  // Context references (for project/order/startup conversations)
+  contextType   String?          @map("context_type") @db.VarChar(50)
+  contextId     Int?             @map("context_id")
+
+  // Relations
+  creator       User             @relation("ConversationCreator", fields: [createdBy], references: [id])
+  participants  ConversationParticipant[]
+  messages      Message[]
+  pins          MessagePin[]
+
+  @@index([createdBy])
+  @@index([type, status])
+  @@index([lastMessageAt])
+  @@index([contextType, contextId])
+  @@map("conversations")
+}
+
+model ConversationParticipant {
+  id             Int              @id @default(autoincrement())
+  conversationId Int              @map("conversation_id")
+  userId         Int              @map("user_id")
+  role           ParticipantRole  @default(member)
+  joinedAt       DateTime         @default(now()) @map("joined_at")
+  lastReadAt     DateTime?        @map("last_read_at")
+  muted          Boolean          @default(false)
+  archived       Boolean          @default(false)
+  pinned         Boolean          @default(false)
+
+  // Relations
+  conversation   Conversation     @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([userId, archived])
+  @@index([userId, lastReadAt])
+  @@map("conversation_participants")
+}
+
+model Message {
+  id             Int         @id @default(autoincrement())
+  uuid           String      @unique @default(uuid()) @db.VarChar(36)
+  conversationId Int         @map("conversation_id")
+  senderId       Int         @map("sender_id")
+  messageType    MessageType @default(text) @map("message_type")
+  content        String      @db.Text
+  edited         Boolean     @default(false)
+  editedAt       DateTime?   @map("edited_at")
+  deletedAt      DateTime?   @map("deleted_at")
+  replyToId      Int?        @map("reply_to_id")
+  threadId       Int?        @map("thread_id")
+  metadata       Json?
+  createdAt      DateTime    @default(now()) @map("created_at")
+
+  // Relations
+  conversation   Conversation    @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User            @relation("MessageSender", fields: [senderId], references: [id])
+  replyTo        Message?        @relation("MessageReplies", fields: [replyToId], references: [id])
+  replies        Message[]       @relation("MessageReplies")
+  thread         Message?        @relation("MessageThread", fields: [threadId], references: [id])
+  threadMessages Message[]       @relation("MessageThread")
+  reactions      MessageReaction[]
+  pins           MessagePin[]
+  attachments    Attachment[]
+  mentions       Mention[]
+
+  @@index([conversationId, createdAt])
+  @@index([senderId, createdAt])
+  @@index([threadId])
+  @@index([conversationId, deletedAt])
+  @@map("messages")
+}
+
+model MessageReaction {
+  id        Int      @id @default(autoincrement())
+  messageId Int      @map("message_id")
+  userId    Int      @map("user_id")
+  emoji     String   @db.VarChar(20)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId, emoji])
+  @@index([messageId])
+  @@map("message_reactions")
+}
+
+model MessagePin {
+  id             Int          @id @default(autoincrement())
+  conversationId Int          @map("conversation_id")
+  messageId      Int          @map("message_id")
+  pinnedBy       Int          @map("pinned_by")
+  pinnedAt       DateTime     @default(now()) @map("pinned_at")
+
+  // Relations
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  message        Message      @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [pinnedBy], references: [id])
+
+  @@unique([conversationId, messageId])
+  @@map("message_pins")
+}
+
+model Attachment {
+  id              Int             @id @default(autoincrement())
+  uuid            String          @unique @default(uuid()) @db.VarChar(36)
+  messageId       Int?            @map("message_id")
+  fileName        String          @map("file_name") @db.VarChar(500)
+  mimeType        String          @map("mime_type") @db.VarChar(100)
+  size            Int
+  url             String          @db.VarChar(2000)
+  storageProvider String          @default("local") @map("storage_provider") @db.VarChar(20)
+  uploadedBy      Int             @map("uploaded_by")
+  virusScanStatus VirusScanStatus @default(pending) @map("virus_scan_status")
+  metadata        Json?
+  createdAt       DateTime        @default(now()) @map("created_at")
+
+  // Relations
+  message         Message?        @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  uploader        User            @relation(fields: [uploadedBy], references: [id])
+
+  @@index([messageId])
+  @@index([uploadedBy])
+  @@index([mimeType])
+  @@map("attachments")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 3 MODELS — Notifications
+// ═══════════════════════════════════════════════════════
+
+model Notification {
+  id         Int                  @id @default(autoincrement())
+  uuid       String               @unique @default(uuid()) @db.VarChar(36)
+  userId     Int                  @map("user_id")
+  type       NotificationType
+  priority   NotificationPriority @default(normal)
+  title      String               @db.VarChar(300)
+  body       String               @db.Text
+  metadata   Json?
+  read       Boolean              @default(false)
+  readAt     DateTime?            @map("read_at")
+  actionUrl  String?              @map("action_url") @db.VarChar(500)
+  senderId   Int?                 @map("sender_id")
+  createdAt  DateTime             @default(now()) @map("created_at")
+
+  // Relations
+  user       User                 @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  sender     User?                @relation("NotificationSender", fields: [senderId], references: [id], onDelete: SetNull)
+
+  @@index([userId, read, createdAt])
+  @@index([userId, type])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+model NotificationSetting {
+  id                    Int      @id @default(autoincrement())
+  userId                Int      @unique @map("user_id")
+  emailEnabled          Boolean  @default(true) @map("email_enabled")
+  pushEnabled           Boolean  @default(true) @map("push_enabled")
+  messageNotifications  Boolean  @default(true) @map("message_notifications")
+  orderNotifications    Boolean  @default(true) @map("order_notifications")
+  projectNotifications  Boolean  @default(true) @map("project_notifications")
+  startupNotifications  Boolean  @default(true) @map("startup_notifications")
+  marketingEmails       Boolean  @default(false) @map("marketing_emails")
+  quietHoursEnabled     Boolean  @default(false) @map("quiet_hours_enabled")
+  quietHoursStart       String?  @map("quiet_hours_start") @db.VarChar(5)
+  quietHoursEnd         String?  @map("quiet_hours_end") @db.VarChar(5)
+  quietHoursTimezone    String?  @default("UTC") @map("quiet_hours_timezone") @db.VarChar(50)
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_settings")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 3 MODELS — Presence
+// ═══════════════════════════════════════════════════════
+
+model UserPresence {
+  id            Int            @id @default(autoincrement())
+  userId        Int            @unique @map("user_id")
+  status        PresenceStatus @default(offline)
+  customMessage String?        @map("custom_message") @db.VarChar(200)
+  lastSeenAt    DateTime?      @map("last_seen_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+
+  // Relations
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_presences")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 3 MODELS — Mentions
+// ═══════════════════════════════════════════════════════
+
+model Mention {
+  id           Int      @id @default(autoincrement())
+  messageId    Int      @map("message_id")
+  targetUserId Int      @map("target_user_id")
+  mentionType  String   @default("user") @map("mention_type") @db.VarChar(20)
+  read         Boolean  @default(false)
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  // Relations
+  message      Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  targetUser   User     @relation(fields: [targetUserId], references: [id], onDelete: Cascade)
+
+  @@index([targetUserId, read])
+  @@index([messageId])
+  @@map("mentions")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 3 MODELS — CRM Communication
+// ═══════════════════════════════════════════════════════
+
+model CrmContact {
+  id               Int       @id @default(autoincrement())
+  ownerId          Int       @map("owner_id")
+  contactUserId    Int?      @map("contact_user_id")
+  name             String    @db.VarChar(200)
+  email            String?   @db.VarChar(300)
+  stage            LeadStage @default(lead)
+  tags             String[]  @default([])
+  potentialRevenue Decimal?  @map("potential_revenue") @db.Decimal(12, 2)
+  lastContactedAt  DateTime? @map("last_contacted_at")
+  nextFollowUpAt   DateTime? @map("next_follow_up_at")
+  metadata         Json?
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  // Relations
+  owner            User      @relation("CrmOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  contactUser      User?     @relation("CrmContact", fields: [contactUserId], references: [id], onDelete: SetNull)
+  notes            CrmNote[]
+
+  @@index([ownerId, stage])
+  @@index([ownerId, nextFollowUpAt])
+  @@map("crm_contacts")
+}
+
+model CrmNote {
+  id        Int      @id @default(autoincrement())
+  contactId Int      @map("contact_id")
+  authorId  Int      @map("author_id")
+  content   String   @db.Text
+  noteType  String   @default("general") @map("note_type") @db.VarChar(30)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  contact   CrmContact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  author    User       @relation(fields: [authorId], references: [id])
+
+  @@index([contactId, createdAt])
+  @@map("crm_notes")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 3 MODELS — Team Collaboration
+// ═══════════════════════════════════════════════════════
+
+model TeamChannel {
+  id          Int      @id @default(autoincrement())
+  uuid        String   @unique @default(uuid()) @db.VarChar(36)
+  projectId   Int      @map("project_id")
+  name        String   @db.VarChar(100)
+  channelType String   @default("general") @map("channel_type") @db.VarChar(30)
+  description String?  @db.Text
+  createdBy   Int      @map("created_by")
+  archived    Boolean  @default(false)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  project     StartupProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  creator     User           @relation("TeamChannelCreator", fields: [createdBy], references: [id])
+  messages    TeamMessage[]
+
+  @@unique([projectId, name])
+  @@index([projectId, archived])
+  @@map("team_channels")
+}
+
+model TeamMessage {
+  id        Int      @id @default(autoincrement())
+  uuid      String   @unique @default(uuid()) @db.VarChar(36)
+  channelId Int      @map("channel_id")
+  senderId  Int      @map("sender_id")
+  content   String   @db.Text
+  isPinned  Boolean  @default(false) @map("is_pinned")
+  metadata  Json?
+  deletedAt DateTime? @map("deleted_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  channel   TeamChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  sender    User        @relation(fields: [senderId], references: [id])
+
+  @@index([channelId, createdAt])
+  @@index([senderId])
+  @@map("team_messages")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 3 MODELS — Moderation
+// ═══════════════════════════════════════════════════════
+
+model ModerationReport {
+  id             Int          @id @default(autoincrement())
+  uuid           String       @unique @default(uuid()) @db.VarChar(36)
+  reporterId     Int          @map("reporter_id")
+  targetType     String       @map("target_type") @db.VarChar(30)
+  targetId       Int          @map("target_id")
+  reason         String       @db.VarChar(500)
+  description    String?      @db.Text
+  status         ReportStatus @default(pending)
+  resolvedBy     Int?         @map("resolved_by")
+  resolvedAt     DateTime?    @map("resolved_at")
+  resolution     String?      @db.Text
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  // Relations
+  reporter       User         @relation("ReportReporter", fields: [reporterId], references: [id])
+  resolver       User?        @relation("ReportResolver", fields: [resolvedBy], references: [id])
+  actions        ModerationAction[]
+
+  @@index([status, createdAt])
+  @@index([targetType, targetId])
+  @@index([reporterId])
+  @@map("moderation_reports")
+}
+
+model ModerationAction {
+  id        Int      @id @default(autoincrement())
+  reportId  Int      @map("report_id")
+  actorId   Int      @map("actor_id")
+  action    String   @db.VarChar(50)
+  note      String?  @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  report    ModerationReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  actor     User             @relation(fields: [actorId], references: [id])
+
+  @@index([reportId])
+  @@map("moderation_actions")
+}
+

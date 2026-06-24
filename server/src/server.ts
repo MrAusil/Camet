@@ -1,9 +1,11 @@
 import 'reflect-metadata';
+import { createServer } from 'node:http';
 import { createApp } from './app.js';
 import { env } from './common/config/index.js';
 import { logger } from './common/logging/index.js';
 import { PrismaService } from './common/database/index.js';
 import { RedisService } from './common/cache/index.js';
+import { createSocketServer, shutdownSocketServer } from './realtime/index.js';
 
 async function bootstrap(): Promise<void> {
   const app = createApp();
@@ -16,8 +18,12 @@ async function bootstrap(): Promise<void> {
   const redisService = RedisService.getInstance();
   await redisService.connect();
 
+  // ─── Create HTTP Server & Attach Socket.io ───────────
+  const httpServer = createServer(app);
+  createSocketServer(httpServer);
+
   // ─── Start Server ────────────────────────────────────
-  const server = app.listen(env.PORT, () => {
+  httpServer.listen(env.PORT, () => {
     logger.info(`
 ╔══════════════════════════════════════════════════╗
 ║                                                  ║
@@ -27,6 +33,7 @@ async function bootstrap(): Promise<void> {
 ║   Port:        ${String(env.PORT).padEnd(33)}║
 ║   API:         ${env.APP_URL}${env.API_PREFIX.padEnd(33 - env.APP_URL.length)}║
 ║   Docs:        ${`${env.APP_URL}/api/docs`.padEnd(33)}║
+║   Socket.io:   ${`${env.APP_URL} (ws)`.padEnd(33)}║
 ║                                                  ║
 ╚══════════════════════════════════════════════════╝
     `);
@@ -36,10 +43,11 @@ async function bootstrap(): Promise<void> {
   const gracefulShutdown = async (signal: string): Promise<void> => {
     logger.info(`${signal} received. Starting graceful shutdown...`);
 
-    server.close(async () => {
+    httpServer.close(async () => {
       logger.info('HTTP server closed');
 
       try {
+        await shutdownSocketServer();
         await prismaService.disconnect();
         await redisService.disconnect();
         logger.info('All connections closed. Goodbye! 👋');

@@ -80,6 +80,32 @@ export const CacheKeys = {
   // Public Profile
   publicProfile: (username: string): string => `${PREFIX}:public:${username}`,
   publicProfilePattern: (): string => `${PREFIX}:public*`,
+
+  // ─── Phase 3 ─────────────────────────────────────
+
+  // Conversation
+  conversation: (id: number): string => `${PREFIX}:conv:${id}`,
+  conversationsByUser: (userId: number): string => `${PREFIX}:conv:user:${userId}`,
+  conversationsPattern: (): string => `${PREFIX}:conv*`,
+
+  // Messages
+  unreadCount: (userId: number, convId: number): string => `${PREFIX}:unread:${userId}:${convId}`,
+  totalUnread: (userId: number): string => `${PREFIX}:unread:total:${userId}`,
+
+  // Presence
+  userPresence: (userId: number): string => `${PREFIX}:presence:${userId}`,
+  presencePattern: (): string => `${PREFIX}:presence*`,
+
+  // Typing
+  typing: (convId: number, userId: number): string => `${PREFIX}:typing:${convId}:${userId}`,
+
+  // Notifications
+  notificationCount: (userId: number): string => `${PREFIX}:notif:count:${userId}`,
+  notificationSettings: (userId: number): string => `${PREFIX}:notif:settings:${userId}`,
+
+  // Team
+  teamChannel: (id: number): string => `${PREFIX}:team:channel:${id}`,
+  teamChannelsPattern: (): string => `${PREFIX}:team*`,
 } as const;
 
 // TTL durations in seconds

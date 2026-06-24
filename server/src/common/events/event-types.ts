@@ -43,6 +43,44 @@ export const EventTypes = {
 
   // Phase 2 — Feed
   FEED_ITEM_CREATED: 'feed.item_created',
+
+  // Phase 3 — Messaging
+  MESSAGE_CREATED: 'message.created',
+  MESSAGE_UPDATED: 'message.updated',
+  MESSAGE_DELETED: 'message.deleted',
+  MESSAGE_REACTION_ADDED: 'message.reaction_added',
+  MESSAGE_PINNED: 'message.pinned',
+
+  // Phase 3 — Conversations
+  CONVERSATION_CREATED: 'conversation.created',
+  CONVERSATION_UPDATED: 'conversation.updated',
+  CONVERSATION_ARCHIVED: 'conversation.archived',
+  PARTICIPANT_ADDED: 'conversation.participant_added',
+  PARTICIPANT_REMOVED: 'conversation.participant_removed',
+
+  // Phase 3 — Notifications
+  NOTIFICATION_CREATED: 'notification.created',
+  NOTIFICATION_READ: 'notification.read',
+
+  // Phase 3 — Presence
+  USER_ONLINE: 'user.online',
+  USER_OFFLINE: 'user.offline',
+  USER_PRESENCE_CHANGED: 'user.presence_changed',
+
+  // Phase 3 — Typing
+  TYPING_STARTED: 'typing.started',
+  TYPING_STOPPED: 'typing.stopped',
+
+  // Phase 3 — Mentions
+  MENTION_CREATED: 'mention.created',
+
+  // Phase 3 — Teams
+  TEAM_MESSAGE_CREATED: 'team.message_created',
+  TEAM_CHANNEL_CREATED: 'team.channel_created',
+
+  // Phase 3 — Moderation
+  REPORT_CREATED: 'moderation.report_created',
+  REPORT_RESOLVED: 'moderation.report_resolved',
 } as const;
 
 export type EventType = (typeof EventTypes)[keyof typeof EventTypes];

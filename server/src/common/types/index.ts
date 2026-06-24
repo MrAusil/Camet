@@ -126,6 +126,83 @@ export enum AnalyticsEventType {
   BOOKMARK_ADDED = 'bookmark_added',
 }
 
+// ─── Phase 3 Enums ───────────────────────────────────
+
+export enum ConversationTypeEnum {
+  DIRECT = 'direct',
+  GROUP = 'group',
+  PROJECT = 'project',
+  ORDER = 'order',
+  STARTUP = 'startup',
+  SYSTEM = 'system',
+}
+
+export enum ParticipantRoleEnum {
+  OWNER = 'owner',
+  ADMIN = 'admin',
+  MEMBER = 'member',
+  VIEWER = 'viewer',
+}
+
+export enum MessageTypeEnum {
+  TEXT = 'text',
+  IMAGE = 'image',
+  FILE = 'file',
+  LINK = 'link',
+  SYSTEM = 'system',
+  ANNOUNCEMENT = 'announcement',
+  MILESTONE = 'milestone',
+  APPLICATION_UPDATE = 'application_update',
+  ORDER_UPDATE = 'order_update',
+}
+
+export enum PresenceStatusEnum {
+  ONLINE = 'online',
+  OFFLINE = 'offline',
+  IDLE = 'idle',
+  BUSY = 'busy',
+  DND = 'dnd',
+  INVISIBLE = 'invisible',
+}
+
+export enum NotificationTypeEnum {
+  MESSAGE_RECEIVED = 'message_received',
+  ORDER_CREATED = 'order_created',
+  ORDER_UPDATED = 'order_updated',
+  ORDER_DELIVERED = 'order_delivered',
+  REVIEW_RECEIVED = 'review_received',
+  APPLICATION_SUBMITTED = 'application_submitted',
+  APPLICATION_ACCEPTED = 'application_accepted',
+  APPLICATION_REJECTED = 'application_rejected',
+  STARTUP_INVITATION = 'startup_invitation',
+  MENTION = 'mention',
+  ACHIEVEMENT_EARNED = 'achievement_earned',
+  REFERRAL_REWARD = 'referral_reward',
+  SYSTEM_ANNOUNCEMENT = 'system_announcement',
+  ADMIN_NOTIFICATION = 'admin_notification',
+}
+
+export enum NotificationPriorityEnum {
+  LOW = 'low',
+  NORMAL = 'normal',
+  HIGH = 'high',
+  URGENT = 'urgent',
+}
+
+export enum LeadStageEnum {
+  LEAD = 'lead',
+  PROSPECT = 'prospect',
+  CLIENT = 'client',
+  INACTIVE = 'inactive',
+}
+
+export enum ReportStatusEnum {
+  PENDING = 'pending',
+  REVIEWING = 'reviewing',
+  RESOLVED = 'resolved',
+  DISMISSED = 'dismissed',
+}
+
 // ─── Common Types ────────────────────────────────────
 
 export type Environment = 'development' | 'staging' | 'production';
@@ -154,5 +231,14 @@ export interface AuthenticatedUser {
   role: UserRole;
 }
 
+// Phase 3 — Socket types
+export interface SocketUser {
+  id: number;
+  uuid: string;
+  email: string;
+  role: string;
+}
+
 export type Nullable<T> = T | null;
 export type Optional<T> = T | undefined;
+

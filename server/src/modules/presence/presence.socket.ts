@@ -3,6 +3,7 @@ import { PresenceService } from './presence.service.js';
 import { SocketEvents } from '../../realtime/event.registry.js';
 import { getConnectionManager } from '../../realtime/socket.server.js';
 import { eventBus, EventTypes } from '../../common/events/index.js';
+import type { DomainEvent } from '../../common/events/index.js';
 import { logger } from '../../common/logging/index.js';
 
 const presenceSvc = new PresenceService();
@@ -34,8 +35,10 @@ export function registerPresenceHandlers(socket: Socket): void {
 
 /** Initialize global presence event listeners */
 export function initPresenceListeners(): void {
-  eventBus.on(EventTypes.USER_ONLINE, (payload: { userId: number }) => {
+  eventBus.on(EventTypes.USER_ONLINE, (event: DomainEvent<unknown>) => {
     try {
+      const payload = event.payload as { userId?: number } | undefined;
+      if (!payload?.userId) return;
       const rooms = getConnectionManager().getRoomManager();
       rooms.emitToUser(payload.userId, SocketEvents.PRESENCE_STATUS, { userId: payload.userId, status: 'online' });
     } catch {

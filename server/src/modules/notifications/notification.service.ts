@@ -1,6 +1,6 @@
 import { prisma } from '../../common/database/index.js';
 import type { Prisma } from '@prisma/client';
-import { NotFoundError, ForbiddenError } from '../../common/errors/index.js';
+import { NotFoundError } from '../../common/errors/index.js';
 import { PaginationHelper } from '../../common/utils/index.js';
 import { eventBus, EventTypes } from '../../common/events/index.js';
 import { RedisService } from '../../common/cache/index.js';
@@ -55,6 +55,17 @@ export const NotificationChannels = {
   webhook: new WebhookChannel(),
 };
 
+interface NotificationSettings {
+  quietHoursEnabled?: boolean;
+  quietHoursStart?: string | null;
+  quietHoursEnd?: string | null;
+  quietHoursTimezone?: string | null;
+  messageNotifications?: boolean;
+  orderNotifications?: boolean;
+  projectNotifications?: boolean;
+  startupNotifications?: boolean;
+}
+
 export class NotificationService {
   private redis = RedisService.getInstance().client;
 
@@ -64,15 +75,15 @@ export class NotificationService {
     metadata?: Record<string, unknown>; actionUrl?: string; senderId?: number;
   }): Promise<unknown> {
     // Check user notification settings
-    const settings = await this.getSettings(data.userId);
+    const settings = await this.getSettings(data.userId) as NotificationSettings | null;
     if (settings) {
       // Check quiet hours
       if (settings.quietHoursEnabled && this.isQuietHours(settings)) return null;
       // Check per-type settings
-      if (data.type.startsWith('message_') && !settings.messageNotifications) return null;
-      if (data.type.startsWith('order_') && !settings.orderNotifications) return null;
-      if (data.type.startsWith('application_') && !settings.projectNotifications) return null;
-      if (data.type.startsWith('startup_') && !settings.startupNotifications) return null;
+      if (data.type.startsWith('message_') && settings.messageNotifications === false) return null;
+      if (data.type.startsWith('order_') && settings.orderNotifications === false) return null;
+      if (data.type.startsWith('application_') && settings.projectNotifications === false) return null;
+      if (data.type.startsWith('startup_') && settings.startupNotifications === false) return null;
     }
 
     const notification = await prisma.notification.create({
@@ -155,7 +166,9 @@ export class NotificationService {
 
     let settings = await prisma.notificationSetting.findUnique({ where: { userId } });
     if (!settings) {
-      settings = await prisma.notificationSetting.create({ data: { userId } });
+      settings = await prisma.notificationSetting.create({
+        data: { user: { connect: { id: userId } } },
+      });
     }
     await this.redis.setex(CacheKeys.notificationSettings(userId), 3600, JSON.stringify(settings));
     return settings;
@@ -166,14 +179,14 @@ export class NotificationService {
     const settings = await prisma.notificationSetting.upsert({
       where: { userId },
       update: input as Prisma.NotificationSettingUpdateInput,
-      create: { userId, ...input } as Prisma.NotificationSettingCreateInput,
+      create: { user: { connect: { id: userId } }, ...input } as Prisma.NotificationSettingCreateInput,
     });
     await this.redis.del(CacheKeys.notificationSettings(userId));
     return settings;
   }
 
   /** Check if within quiet hours */
-  private isQuietHours(settings: { quietHoursStart?: string | null; quietHoursEnd?: string | null; quietHoursTimezone?: string | null }): boolean {
+  private isQuietHours(settings: NotificationSettings): boolean {
     if (!settings.quietHoursStart || !settings.quietHoursEnd) return false;
     const now = new Date();
     const hours = now.getUTCHours();

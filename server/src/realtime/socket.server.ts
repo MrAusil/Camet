@@ -7,6 +7,9 @@ import { env } from '../common/config/index.js';
 import { logger } from '../common/logging/index.js';
 import { socketAuthMiddleware } from './socket.auth.js';
 import { ConnectionManager } from './connection.manager.js';
+import { initNotificationSocket } from '../modules/notifications/notification.socket.js';
+import { initPresenceListeners } from '../modules/presence/presence.socket.js';
+import { ActivityStreamService } from '../modules/activity-streaming/stream.service.js';
 
 let ioInstance: SocketServer | null = null;
 let connectionManager: ConnectionManager | null = null;
@@ -59,6 +62,12 @@ export function createSocketServer(httpServer: HTTPServer): SocketServer {
   });
 
   ioInstance = io;
+
+  // Initialize global event listeners
+  initNotificationSocket();
+  initPresenceListeners();
+  new ActivityStreamService().registerEventListeners();
+
   logger.info('✅ Socket.io server initialized');
 
   return io;

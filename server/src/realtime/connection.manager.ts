@@ -5,6 +5,8 @@ import { CacheKeys } from '../common/cache/index.js';
 import { prisma } from '../common/database/index.js';
 import { logger } from '../common/logging/index.js';
 import { SocketEvents } from './event.registry.js';
+import { registerMessageHandlers } from '../modules/messaging/message.socket.js';
+import { registerPresenceHandlers } from '../modules/presence/presence.socket.js';
 
 /**
  * Manages socket connections, heartbeats, reconnection, and presence tracking.
@@ -14,7 +16,7 @@ export class ConnectionManager {
   private rooms: RoomManager;
   private redis = RedisService.getInstance().client;
 
-  constructor(private io: SocketServer) {
+  constructor(public io: SocketServer) {
     this.rooms = new RoomManager(io);
   }
 
@@ -38,6 +40,10 @@ export class ConnectionManager {
 
     // Set presence to online
     await this.setPresence(userId, 'online');
+
+    // Register per-socket event handlers
+    registerMessageHandlers(socket);
+    registerPresenceHandlers(socket);
 
     // Handle disconnect
     socket.on(SocketEvents.DISCONNECT, () => {

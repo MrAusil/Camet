@@ -23,6 +23,19 @@ import { publicProfileRoutes } from './modules/public-profiles/index.js';
 import { activityFeedRoutes } from './modules/activity-feed/index.js';
 import { analyticsRoutes } from './modules/analytics/index.js';
 
+// Phase 3 modules
+import { conversationRoutes } from './modules/conversations/index.js';
+import { messageRoutes } from './modules/messaging/index.js';
+import { notificationRoutes } from './modules/notifications/index.js';
+import { presenceRoutes } from './modules/presence/index.js';
+import { attachmentRoutes } from './modules/attachments/index.js';
+import { mentionRoutes } from './modules/mentions/index.js';
+import { crmRoutes } from './modules/crm/index.js';
+import { teamRoutes } from './modules/team-collaboration/index.js';
+import { activityStreamRoutes } from './modules/activity-streaming/index.js';
+import { moderationRoutes } from './modules/moderation/index.js';
+import { messageSearchRoutes } from './modules/message-search/index.js';
+
 const router = Router();
 
 // Phase 1
@@ -54,4 +67,18 @@ router.use('/p', publicProfileRoutes);
 router.use('/feed', activityFeedRoutes);
 router.use('/analytics', analyticsRoutes);
 
+// Phase 3 — Communication & Collaboration
+router.use('/conversations', conversationRoutes);
+router.use('/messages', messageRoutes);
+router.use('/notifications', notificationRoutes);
+router.use('/presence', presenceRoutes);
+router.use('/attachments', attachmentRoutes);
+router.use('/mentions', mentionRoutes);
+router.use('/crm', crmRoutes);
+router.use('/teams', teamRoutes);
+router.use('/activity-stream', activityStreamRoutes);
+router.use('/moderation', moderationRoutes);
+router.use('/message-search', messageSearchRoutes);
+
 export { router as apiRoutes };
+

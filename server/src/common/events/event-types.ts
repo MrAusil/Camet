@@ -81,6 +81,78 @@ export const EventTypes = {
   // Phase 3 — Moderation
   REPORT_CREATED: 'moderation.report_created',
   REPORT_RESOLVED: 'moderation.report_resolved',
+
+  // Phase 4 — Wallet
+  WALLET_CREATED: 'wallet.created',
+  WALLET_CREDITED: 'wallet.credited',
+  WALLET_DEBITED: 'wallet.debited',
+  WALLET_HELD: 'wallet.held',
+  WALLET_RELEASED: 'wallet.released',
+
+  // Phase 4 — Escrow
+  ESCROW_CREATED: 'escrow.created',
+  ESCROW_FUNDED: 'escrow.funded',
+  ESCROW_LOCKED: 'escrow.locked',
+  ESCROW_RELEASED: 'escrow.released',
+  ESCROW_PARTIALLY_RELEASED: 'escrow.partially_released',
+  ESCROW_REFUNDED: 'escrow.refunded',
+  ESCROW_DISPUTED: 'escrow.disputed',
+  ESCROW_EXPIRED: 'escrow.expired',
+
+  // Phase 4 — Payment
+  PAYMENT_INITIATED: 'payment.initiated',
+  PAYMENT_SUCCESS: 'payment.success',
+  PAYMENT_FAILED: 'payment.failed',
+  PAYMENT_REFUNDED: 'payment.refunded',
+
+  // Phase 4 — Payout
+  PAYOUT_REQUESTED: 'payout.requested',
+  PAYOUT_APPROVED: 'payout.approved',
+  PAYOUT_PROCESSING: 'payout.processing',
+  PAYOUT_COMPLETED: 'payout.completed',
+  PAYOUT_REJECTED: 'payout.rejected',
+  PAYOUT_FAILED: 'payout.failed',
+
+  // Phase 4 — Subscription
+  SUBSCRIPTION_CREATED: 'subscription.created',
+  SUBSCRIPTION_UPGRADED: 'subscription.upgraded',
+  SUBSCRIPTION_DOWNGRADED: 'subscription.downgraded',
+  SUBSCRIPTION_CANCELLED: 'subscription.cancelled',
+  SUBSCRIPTION_RENEWED: 'subscription.renewed',
+  SUBSCRIPTION_EXPIRED: 'subscription.expired',
+
+  // Phase 4 — Boost
+  BOOST_CREATED: 'boost.created',
+  BOOST_ACTIVATED: 'boost.activated',
+  BOOST_PAUSED: 'boost.paused',
+  BOOST_COMPLETED: 'boost.completed',
+  BOOST_CANCELLED: 'boost.cancelled',
+
+  // Phase 4 — Referral
+  REFERRAL_CREATED: 'referral.created',
+  REFERRAL_CLICKED: 'referral.clicked',
+  REFERRAL_REGISTERED: 'referral.registered',
+  REFERRAL_CONVERTED: 'referral.converted',
+  REFERRAL_REWARDED: 'referral.rewarded',
+
+  // Phase 4 — Dispute
+  DISPUTE_OPENED: 'dispute.opened',
+  DISPUTE_EVIDENCE_SUBMITTED: 'dispute.evidence_submitted',
+  DISPUTE_ESCALATED: 'dispute.escalated',
+  DISPUTE_RESOLVED: 'dispute.resolved',
+  DISPUTE_CLOSED: 'dispute.closed',
+
+  // Phase 4 — Invoice
+  INVOICE_CREATED: 'invoice.created',
+  INVOICE_ISSUED: 'invoice.issued',
+  INVOICE_PAID: 'invoice.paid',
+
+  // Phase 4 — Fraud
+  FRAUD_EVENT_DETECTED: 'fraud.event_detected',
+  FRAUD_EVENT_RESOLVED: 'fraud.event_resolved',
+
+  // Phase 4 — Revenue
+  REVENUE_SNAPSHOT_CREATED: 'revenue.snapshot_created',
 } as const;
 
 export type EventType = (typeof EventTypes)[keyof typeof EventTypes];

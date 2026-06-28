@@ -1,0 +1,12 @@
+import { Router } from 'express';
+import * as ctrl from './referral.controller.js';
+import { authMiddleware, validateBody } from '../../api/middlewares/index.js';
+import { z } from 'zod';
+const registerSchema = z.object({ code: z.string().min(1).max(20) });
+const router = Router();
+router.get('/click/:code', ctrl.trackClick);
+router.use(authMiddleware);
+router.post('/generate', ctrl.generateCode);
+router.post('/register', validateBody(registerSchema), ctrl.registerReferral);
+router.get('/', ctrl.getMyReferrals);
+export { router as referralRoutes };

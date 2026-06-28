@@ -36,6 +36,23 @@ import { activityStreamRoutes } from './modules/activity-streaming/index.js';
 import { moderationRoutes } from './modules/moderation/index.js';
 import { messageSearchRoutes } from './modules/message-search/index.js';
 
+// Phase 4 modules
+import { walletRoutes } from './modules/wallets/index.js';
+import { escrowRoutes } from './modules/escrow/index.js';
+import { paymentRoutes } from './modules/payments/index.js';
+import { disputeRoutes } from './modules/disputes/index.js';
+import { payoutRoutes } from './modules/payouts/index.js';
+import { commissionRoutes } from './modules/commissions/index.js';
+import { subscriptionRoutes } from './modules/subscriptions/index.js';
+import { boostRoutes } from './modules/boosts/index.js';
+import { referralRoutes } from './modules/referrals/index.js';
+import { rewardRoutes } from './modules/rewards/index.js';
+import { invoiceRoutes } from './modules/invoices/index.js';
+import { webhookRoutes } from './modules/webhooks/index.js';
+import { fraudRoutes } from './modules/fraud/index.js';
+import { financialReportRoutes } from './modules/financial-reports/index.js';
+import { adminFinanceRoutes } from './modules/admin-finance/index.js';
+
 const router = Router();
 
 // Phase 1
@@ -79,6 +96,23 @@ router.use('/teams', teamRoutes);
 router.use('/activity-stream', activityStreamRoutes);
 router.use('/moderation', moderationRoutes);
 router.use('/message-search', messageSearchRoutes);
+
+// Phase 4 — Financial & Monetization
+router.use('/wallets', walletRoutes);
+router.use('/escrow', escrowRoutes);
+router.use('/payments', paymentRoutes);
+router.use('/disputes', disputeRoutes);
+router.use('/payouts', payoutRoutes);
+router.use('/commissions', commissionRoutes);
+router.use('/subscriptions', subscriptionRoutes);
+router.use('/boosts', boostRoutes);
+router.use('/referrals', referralRoutes);
+router.use('/rewards', rewardRoutes);
+router.use('/invoices', invoiceRoutes);
+router.use('/webhooks', webhookRoutes);
+router.use('/fraud', fraudRoutes);
+router.use('/financial-reports', financialReportRoutes);
+router.use('/admin/finance', adminFinanceRoutes);
 
 export { router as apiRoutes };
 

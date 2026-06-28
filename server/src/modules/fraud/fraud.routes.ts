@@ -1,0 +1,14 @@
+import { Router } from 'express';
+import * as ctrl from './fraud.controller.js';
+import { authMiddleware, validateParams } from '../../api/middlewares/index.js';
+import { requireAdmin } from '../../api/middlewares/index.js';
+import { z } from 'zod';
+const idParam = z.object({ id: z.coerce.number().int().positive() });
+const userIdParam = z.object({ userId: z.coerce.number().int().positive() });
+const router = Router();
+router.use(authMiddleware, requireAdmin());
+router.get('/unresolved', ctrl.getUnresolved);
+router.get('/high-risk', ctrl.getHighRiskUsers);
+router.get('/user/:userId', validateParams(userIdParam), ctrl.getUserRisk);
+router.post('/:id/resolve', validateParams(idParam), ctrl.resolveEvent);
+export { router as fraudRoutes };

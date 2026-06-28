@@ -229,6 +229,26 @@ model User {
   reportsResolved        ModerationReport[]        @relation("ReportResolver")
   moderationActions      ModerationAction[]
 
+  // Phase 4 Relations
+  wallet                 Wallet?
+  subscription           Subscription?
+  entitlements           Entitlement[]
+  payouts                Payout[]
+  boosts                 Boost[]
+  referralsMade          Referral[]                @relation("Referrer")
+  referralsReceived      Referral[]                @relation("ReferredUser")
+  referralRewards        ReferralReward[]
+  rewards                RewardLedger[]
+  invoicesBuying         Invoice[]                 @relation("InvoiceBuyer")
+  invoicesSelling        Invoice[]                 @relation("InvoiceSeller")
+  fraudEvents            FraudEvent[]
+  taxProfile             TaxProfile?
+  financialAuditActions  FinancialAuditLog[]       @relation("FinancialAuditor")
+  payoutsApproved        Payout[]                  @relation("PayoutApprover")
+  disputesOpened         Dispute[]                 @relation("DisputeOpener")
+  disputesModerated      Dispute[]                 @relation("DisputeModerator")
+  escrowEventsActed      EscrowEvent[]             @relation("EscrowActor")
+
   @@index([email])
   @@index([role])
   @@index([status])
@@ -529,6 +549,13 @@ model Order {
   deliverables OrderDeliverable[]
   review       Review?
 
+  // Phase 4 Relations
+  escrow           Escrow?
+  paymentRecords   PaymentRecord[]
+  commissionRecord CommissionRecord?
+  invoice          Invoice?
+  disputes         Dispute[]
+
   @@index([buyerId, status])
   @@index([sellerId, status])
   @@index([serviceId, status])
@@ -625,6 +652,15 @@ model ReputationScore {
   reviewCount     Int   @default(0) @map("review_count")
   totalEarnings   Float @default(0) @map("total_earnings")
   score           Float @default(0)
+
+  // Phase 4 — Financial reputation fields
+  disputesWon          Int   @default(0) @map("disputes_won")
+  disputesLost         Int   @default(0) @map("disputes_lost")
+  refundRate           Float @default(0) @map("refund_rate")
+  deliveryConsistency  Float @default(0) @map("delivery_consistency")
+  repeatClients        Int   @default(0) @map("repeat_clients")
+  subscriptionTier     String? @map("subscription_tier") @db.VarChar(20)
+  verificationBonus    Float @default(0) @map("verification_bonus")
 
   updatedAt DateTime @updatedAt @map("updated_at")
 
@@ -1314,5 +1350,753 @@ model ModerationAction {
 
   @@index([reportId])
   @@map("moderation_actions")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 4 ENUMS
+// ═══════════════════════════════════════════════════════
+
+enum WalletTransactionType {
+  deposit
+  withdrawal
+  payment
+  refund
+  escrow_hold
+  escrow_release
+  commission
+  referral_reward
+  bonus
+  subscription
+  boost_purchase
+  adjustment
+
+  @@map("wallet_transaction_type")
+}
+
+enum WalletTransactionStatus {
+  pending
+  completed
+  failed
+  reversed
+
+  @@map("wallet_transaction_status")
+}
+
+enum EscrowStatus {
+  escrow_pending
+  funded
+  locked
+  partially_released
+  released
+  escrow_refunded
+  escrow_cancelled
+  escrow_disputed
+  expired
+
+  @@map("escrow_status")
+}
+
+enum EscrowReleaseType {
+  full
+  partial
+  milestone
+  manual
+  automatic
+
+  @@map("escrow_release_type")
+}
+
+enum DisputeStatus {
+  dispute_open
+  under_review
+  evidence_requested
+  dispute_resolved
+  escalated
+  dispute_closed
+
+  @@map("dispute_status")
+}
+
+enum DisputeResolution {
+  refund_buyer
+  release_seller
+  partial_refund
+  dispute_cancelled
+
+  @@map("dispute_resolution")
+}
+
+enum PayoutStatus {
+  payout_pending
+  approved
+  processing
+  payout_completed
+  rejected
+  payout_failed
+
+  @@map("payout_status")
+}
+
+enum PayoutMethod {
+  bank_account
+  upi
+  stripe_connect
+  paypal
+
+  @@map("payout_method")
+}
+
+enum SubscriptionPlan {
+  free
+  pro
+  elite
+  enterprise
+
+  @@map("subscription_plan")
+}
+
+enum SubscriptionStatus {
+  sub_active
+  sub_paused
+  sub_cancelled
+  sub_expired
+  sub_trial
+
+  @@map("subscription_status")
+}
+
+enum BillingCycle {
+  monthly
+  quarterly
+  yearly
+
+  @@map("billing_cycle")
+}
+
+enum BoostStatus {
+  boost_pending
+  boost_active
+  boost_paused
+  boost_completed
+  boost_cancelled
+
+  @@map("boost_status")
+}
+
+enum BoostTargetType {
+  gig
+  boost_profile
+  boost_startup
+  campus
+  homepage
+
+  @@map("boost_target_type")
+}
+
+enum ReferralStatus {
+  referral_pending
+  registered
+  converted
+  rewarded
+  referral_expired
+
+  @@map("referral_status")
+}
+
+enum FraudEventType {
+  multiple_accounts
+  unusual_withdrawal
+  rapid_refund
+  payment_abuse
+  suspicious_referral
+
+  @@map("fraud_event_type")
+}
+
+enum InvoiceStatus {
+  invoice_draft
+  issued
+  invoice_paid
+  overdue
+  invoice_cancelled
+
+  @@map("invoice_status")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 4 MODELS — Wallets & Ledger
+// ═══════════════════════════════════════════════════════
+
+model Wallet {
+  id               Int      @id @default(autoincrement())
+  uuid             String   @unique @default(uuid()) @db.Uuid
+  userId           Int      @unique @map("user_id")
+  currency         String   @default("INR") @db.VarChar(3)
+  availableBalance Decimal  @default(0) @map("available_balance") @db.Decimal(12, 2)
+  pendingBalance   Decimal  @default(0) @map("pending_balance") @db.Decimal(12, 2)
+  lockedBalance    Decimal  @default(0) @map("locked_balance") @db.Decimal(12, 2)
+  totalEarnings    Decimal  @default(0) @map("total_earnings") @db.Decimal(12, 2)
+  totalSpent       Decimal  @default(0) @map("total_spent") @db.Decimal(12, 2)
+  lifetimeVolume   Decimal  @default(0) @map("lifetime_volume") @db.Decimal(12, 2)
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions WalletTransaction[]
+
+  @@index([userId])
+  @@index([currency])
+  @@map("wallets")
+}
+
+model WalletTransaction {
+  id            Int                     @id @default(autoincrement())
+  transactionId String                  @unique @default(uuid()) @map("transaction_id") @db.Uuid
+  walletId      Int                     @map("wallet_id")
+  amount        Decimal                 @db.Decimal(12, 2)
+  currency      String                  @default("INR") @db.VarChar(3)
+  type          WalletTransactionType
+  status        WalletTransactionStatus @default(pending)
+  referenceType String?                 @map("reference_type") @db.VarChar(50)
+  referenceId   Int?                    @map("reference_id")
+  description   String?                 @db.VarChar(500)
+  metadata      Json?                   @default("{}")
+  idempotencyKey String?                @unique @map("idempotency_key") @db.VarChar(100)
+  createdAt     DateTime                @default(now()) @map("created_at")
+
+  // Relations
+  wallet        Wallet                  @relation(fields: [walletId], references: [id], onDelete: Cascade)
+
+  // Immutable: never update or delete
+  @@index([walletId, createdAt])
+  @@index([walletId, type])
+  @@index([type, status])
+  @@index([referenceType, referenceId])
+  @@index([createdAt])
+  @@map("wallet_transactions")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 4 MODELS — Escrow
+// ═══════════════════════════════════════════════════════
+
+model Escrow {
+  id            Int               @id @default(autoincrement())
+  uuid          String            @unique @default(uuid()) @db.Uuid
+  orderId       Int               @unique @map("order_id")
+  buyerId       Int               @map("buyer_id")
+  sellerId      Int               @map("seller_id")
+  amount        Decimal           @db.Decimal(12, 2)
+  platformFee   Decimal           @default(0) @map("platform_fee") @db.Decimal(12, 2)
+  sellerAmount  Decimal           @default(0) @map("seller_amount") @db.Decimal(12, 2)
+  releasedAmount Decimal          @default(0) @map("released_amount") @db.Decimal(12, 2)
+  currency      String            @default("INR") @db.VarChar(3)
+  status        EscrowStatus      @default(escrow_pending)
+  releaseType   EscrowReleaseType? @map("release_type")
+  fundedAt      DateTime?         @map("funded_at")
+  releasedAt    DateTime?         @map("released_at")
+  expiresAt     DateTime?         @map("expires_at")
+  metadata      Json?             @default("{}")
+  createdAt     DateTime          @default(now()) @map("created_at")
+  updatedAt     DateTime          @updatedAt @map("updated_at")
+
+  // Relations
+  order          Order              @relation(fields: [orderId], references: [id])
+  events         EscrowEvent[]
+  paymentRecords PaymentRecord[]
+  commissionRecord CommissionRecord?
+
+  @@index([orderId])
+  @@index([buyerId, status])
+  @@index([sellerId, status])
+  @@index([status])
+  @@index([createdAt])
+  @@map("escrows")
+}
+
+model EscrowEvent {
+  id         Int          @id @default(autoincrement())
+  escrowId   Int          @map("escrow_id")
+  fromStatus EscrowStatus @map("from_status")
+  toStatus   EscrowStatus @map("to_status")
+  amount     Decimal?     @db.Decimal(12, 2)
+  actorId    Int?         @map("actor_id")
+  note       String?      @db.Text
+  metadata   Json?        @default("{}")
+  createdAt  DateTime     @default(now()) @map("created_at")
+
+  // Relations
+  escrow Escrow @relation(fields: [escrowId], references: [id], onDelete: Cascade)
+  actor  User?  @relation("EscrowActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([escrowId, createdAt])
+  @@map("escrow_events")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 4 MODELS — Payment Records
+// ═══════════════════════════════════════════════════════
+
+model PaymentRecord {
+  id              Int      @id @default(autoincrement())
+  uuid            String   @unique @default(uuid()) @db.Uuid
+  orderId         Int      @map("order_id")
+  escrowId        Int?     @map("escrow_id")
+  providerName    String   @map("provider_name") @db.VarChar(50)
+  providerRef     String?  @map("provider_ref") @db.VarChar(200)
+  providerStatus  String?  @map("provider_status") @db.VarChar(50)
+  providerEvents  Json?    @default("[]") @map("provider_events")
+  webhookData     Json?    @map("webhook_data")
+  amount          Decimal  @db.Decimal(12, 2)
+  currency        String   @default("INR") @db.VarChar(3)
+  idempotencyKey  String   @unique @map("idempotency_key") @db.VarChar(100)
+  retryCount      Int      @default(0) @map("retry_count")
+  failureReason   String?  @map("failure_reason") @db.Text
+  metadata        Json?    @default("{}")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  order  Order   @relation(fields: [orderId], references: [id])
+  escrow Escrow? @relation(fields: [escrowId], references: [id])
+
+  @@index([orderId])
+  @@index([escrowId])
+  @@index([providerName, providerRef])
+  @@index([idempotencyKey])
+  @@index([createdAt])
+  @@map("payment_records")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 4 MODELS — Disputes
+// ═══════════════════════════════════════════════════════
+
+model Dispute {
+  id           Int                @id @default(autoincrement())
+  uuid         String             @unique @default(uuid()) @db.Uuid
+  orderId      Int                @map("order_id")
+  openedBy     Int                @map("opened_by")
+  moderatorId  Int?               @map("moderator_id")
+  reason       String             @db.VarChar(500)
+  description  String?            @db.Text
+  evidence     Json?              @default("[]") // Array of evidence items
+  status       DisputeStatus      @default(dispute_open)
+  resolution   DisputeResolution?
+  resolutionNote String?          @map("resolution_note") @db.Text
+  refundAmount Decimal?           @map("refund_amount") @db.Decimal(12, 2)
+  resolvedAt   DateTime?          @map("resolved_at")
+  escalatedAt  DateTime?          @map("escalated_at")
+  createdAt    DateTime           @default(now()) @map("created_at")
+  updatedAt    DateTime           @updatedAt @map("updated_at")
+
+  // Relations
+  order     Order            @relation(fields: [orderId], references: [id])
+  opener    User             @relation("DisputeOpener", fields: [openedBy], references: [id])
+  moderator User?            @relation("DisputeModerator", fields: [moderatorId], references: [id])
+  messages  DisputeMessage[]
+
+  @@index([orderId])
+  @@index([openedBy])
+  @@index([status])
+  @@index([createdAt])
+  @@map("disputes")
+}
+
+model DisputeMessage {
+  id        Int      @id @default(autoincrement())
+  disputeId Int      @map("dispute_id")
+  senderId  Int      @map("sender_id")
+  content   String   @db.Text
+  isAdminNote Boolean @default(false) @map("is_admin_note")
+  attachments Json?  @default("[]")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  dispute Dispute @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+
+  @@index([disputeId, createdAt])
+  @@map("dispute_messages")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 4 MODELS — Payouts
+// ═══════════════════════════════════════════════════════
+
+model Payout {
+  id            Int          @id @default(autoincrement())
+  uuid          String       @unique @default(uuid()) @db.Uuid
+  userId        Int          @map("user_id")
+  method        PayoutMethod
+  amount        Decimal      @db.Decimal(12, 2)
+  currency      String       @default("INR") @db.VarChar(3)
+  status        PayoutStatus @default(payout_pending)
+  bankDetails   Json?        @map("bank_details")
+  providerRef   String?      @map("provider_ref") @db.VarChar(200)
+  failureReason String?      @map("failure_reason") @db.Text
+  approvedBy    Int?         @map("approved_by")
+  requestedAt   DateTime     @default(now()) @map("requested_at")
+  approvedAt    DateTime?    @map("approved_at")
+  processedAt   DateTime?    @map("processed_at")
+  completedAt   DateTime?    @map("completed_at")
+  metadata      Json?        @default("{}")
+
+  // Relations
+  user     User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  approver User? @relation("PayoutApprover", fields: [approvedBy], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+  @@index([status])
+  @@index([requestedAt])
+  @@map("payouts")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 4 MODELS — Commissions
+// ═══════════════════════════════════════════════════════
+
+model CommissionRecord {
+  id               Int      @id @default(autoincrement())
+  orderId          Int      @unique @map("order_id")
+  escrowId         Int?     @unique @map("escrow_id")
+  rate             Decimal  @db.Decimal(5, 4)
+  sourceAmount     Decimal  @map("source_amount") @db.Decimal(12, 2)
+  commissionAmount Decimal  @map("commission_amount") @db.Decimal(12, 2)
+  tier             String?  @db.VarChar(50)
+  categoryId       Int?     @map("category_id")
+  subscriptionPlan String?  @map("subscription_plan") @db.VarChar(20)
+  metadata         Json?    @default("{}")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  // Relations
+  order  Order   @relation(fields: [orderId], references: [id])
+  escrow Escrow? @relation(fields: [escrowId], references: [id])
+
+  @@index([orderId])
+  @@index([createdAt])
+  @@map("commission_records")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 4 MODELS — Subscriptions & Entitlements
+// ═══════════════════════════════════════════════════════
+
+model Subscription {
+  id           Int                @id @default(autoincrement())
+  uuid         String             @unique @default(uuid()) @db.Uuid
+  userId       Int                @unique @map("user_id")
+  plan         SubscriptionPlan   @default(free)
+  billingCycle BillingCycle       @default(monthly)
+  price        Decimal            @default(0) @db.Decimal(10, 2)
+  status       SubscriptionStatus @default(sub_active)
+  startedAt    DateTime           @default(now()) @map("started_at")
+  expiresAt    DateTime?          @map("expires_at")
+  cancelledAt  DateTime?          @map("cancelled_at")
+  renewsAt     DateTime?          @map("renews_at")
+  metadata     Json?              @default("{}")
+  createdAt    DateTime           @default(now()) @map("created_at")
+  updatedAt    DateTime           @updatedAt @map("updated_at")
+
+  // Relations
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entitlements Entitlement[]
+
+  @@index([userId, status])
+  @@index([plan, status])
+  @@index([expiresAt])
+  @@map("subscriptions")
+}
+
+model SubscriptionPlanConfig {
+  id           Int              @id @default(autoincrement())
+  plan         SubscriptionPlan
+  billingCycle BillingCycle     @map("billing_cycle")
+  price        Decimal          @db.Decimal(10, 2)
+  currency     String           @default("INR") @db.VarChar(3)
+  features     Json             @default("{}")
+  isActive     Boolean          @default(true) @map("is_active")
+  createdAt    DateTime         @default(now()) @map("created_at")
+  updatedAt    DateTime         @updatedAt @map("updated_at")
+
+  @@unique([plan, billingCycle])
+  @@map("subscription_plan_configs")
+}
+
+model Entitlement {
+  id             Int       @id @default(autoincrement())
+  userId         Int       @map("user_id")
+  subscriptionId Int?      @map("subscription_id")
+  feature        String    @db.VarChar(100)
+  value          Json?     @default("true")
+  grantedAt      DateTime  @default(now()) @map("granted_at")
+  expiresAt      DateTime? @map("expires_at")
+
+  // Relations
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, feature])
+  @@index([userId, feature])
+  @@index([expiresAt])
+  @@map("entitlements")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 4 MODELS — Boosts
+// ═══════════════════════════════════════════════════════
+
+model Boost {
+  id          Int             @id @default(autoincrement())
+  uuid        String          @unique @default(uuid()) @db.Uuid
+  userId      Int             @map("user_id")
+  targetId    Int             @map("target_id")
+  targetType  BoostTargetType @map("target_type")
+  duration    Int             // hours
+  budget      Decimal         @db.Decimal(10, 2)
+  spent       Decimal         @default(0) @db.Decimal(10, 2)
+  currency    String          @default("INR") @db.VarChar(3)
+  status      BoostStatus     @default(boost_pending)
+  impressions Int             @default(0)
+  clicks      Int             @default(0)
+  purchases   Int             @default(0)
+  startedAt   DateTime?       @map("started_at")
+  endsAt      DateTime?       @map("ends_at")
+  metadata    Json?           @default("{}")
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([targetType, targetId])
+  @@index([status])
+  @@index([startedAt, endsAt])
+  @@map("boosts")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 4 MODELS — Referrals & Rewards
+// ═══════════════════════════════════════════════════════
+
+model Referral {
+  id             Int            @id @default(autoincrement())
+  uuid           String         @unique @default(uuid()) @db.Uuid
+  referrerId     Int            @map("referrer_id")
+  referredUserId Int?           @map("referred_user_id")
+  code           String         @unique @db.VarChar(20)
+  status         ReferralStatus @default(referral_pending)
+  rewardType     String?        @map("reward_type") @db.VarChar(50)
+  rewardAmount   Decimal?       @map("reward_amount") @db.Decimal(10, 2)
+  clicks         Int            @default(0)
+  metadata       Json?          @default("{}")
+  convertedAt    DateTime?      @map("converted_at")
+  expiresAt      DateTime?      @map("expires_at")
+  createdAt      DateTime       @default(now()) @map("created_at")
+
+  // Relations
+  referrer     User             @relation("Referrer", fields: [referrerId], references: [id], onDelete: Cascade)
+  referredUser User?            @relation("ReferredUser", fields: [referredUserId], references: [id], onDelete: SetNull)
+  rewards      ReferralReward[]
+
+  @@index([referrerId])
+  @@index([code])
+  @@index([status])
+  @@map("referrals")
+}
+
+model ReferralReward {
+  id                  Int      @id @default(autoincrement())
+  referralId          Int      @map("referral_id")
+  recipientId         Int      @map("recipient_id")
+  type                String   @db.VarChar(50) // wallet_credit, cash, boost_credits, subscription_credits
+  amount              Decimal  @db.Decimal(10, 2)
+  walletTransactionId Int?     @map("wallet_transaction_id")
+  metadata            Json?    @default("{}")
+  createdAt           DateTime @default(now()) @map("created_at")
+
+  // Relations
+  referral  Referral @relation(fields: [referralId], references: [id], onDelete: Cascade)
+  recipient User     @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([referralId])
+  @@index([recipientId])
+  @@map("referral_rewards")
+}
+
+model RewardLedger {
+  id                  Int      @id @default(autoincrement())
+  uuid                String   @unique @default(uuid()) @db.Uuid
+  userId              Int      @map("user_id")
+  type                String   @db.VarChar(50) // referral, achievement, promotional, manual, bonus
+  amount              Decimal  @db.Decimal(10, 2)
+  source              String   @db.VarChar(100)
+  walletTransactionId Int?     @map("wallet_transaction_id")
+  metadata            Json?    @default("{}")
+  createdAt           DateTime @default(now()) @map("created_at")
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@index([type, createdAt])
+  @@index([createdAt])
+  @@map("reward_ledger")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 4 MODELS — Invoices & Tax
+// ═══════════════════════════════════════════════════════
+
+model Invoice {
+  id            Int           @id @default(autoincrement())
+  uuid          String        @unique @default(uuid()) @db.Uuid
+  invoiceNumber String        @unique @map("invoice_number") @db.VarChar(30)
+  orderId       Int           @unique @map("order_id")
+  buyerId       Int           @map("buyer_id")
+  sellerId      Int           @map("seller_id")
+  amount        Decimal       @db.Decimal(12, 2)
+  commission    Decimal       @default(0) @db.Decimal(12, 2)
+  netAmount     Decimal       @default(0) @map("net_amount") @db.Decimal(12, 2)
+  currency      String        @default("INR") @db.VarChar(3)
+  taxMetadata   Json?         @default("{}") @map("tax_metadata")
+  status        InvoiceStatus @default(invoice_draft)
+  issuedAt      DateTime?     @map("issued_at")
+  paidAt        DateTime?     @map("paid_at")
+  metadata      Json?         @default("{}")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  // Relations
+  order  Order @relation(fields: [orderId], references: [id])
+  buyer  User  @relation("InvoiceBuyer", fields: [buyerId], references: [id])
+  seller User  @relation("InvoiceSeller", fields: [sellerId], references: [id])
+
+  @@index([orderId])
+  @@index([buyerId])
+  @@index([sellerId])
+  @@index([invoiceNumber])
+  @@index([status])
+  @@index([createdAt])
+  @@map("invoices")
+}
+
+model TaxProfile {
+  id              Int      @id @default(autoincrement())
+  userId          Int      @unique @map("user_id")
+  country         String   @default("IN") @db.VarChar(2)
+  gstNumber       String?  @map("gst_number") @db.VarChar(20)
+  taxIdentifier   String?  @map("tax_identifier") @db.VarChar(50)
+  invoiceMetadata Json?    @default("{}") @map("invoice_metadata")
+  taxRates        Json?    @default("{}") @map("tax_rates")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("tax_profiles")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 4 MODELS — Webhooks
+// ═══════════════════════════════════════════════════════
+
+model WebhookEvent {
+  id          Int       @id @default(autoincrement())
+  uuid        String    @unique @default(uuid()) @db.Uuid
+  provider    String    @db.VarChar(50)
+  eventType   String    @map("event_type") @db.VarChar(100)
+  payload     Json
+  signature   String?   @db.VarChar(500)
+  verified    Boolean   @default(false)
+  processedAt DateTime? @map("processed_at")
+  error       String?   @db.Text
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@index([provider, eventType])
+  @@index([verified, processedAt])
+  @@index([createdAt])
+  @@map("webhook_events")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 4 MODELS — Fraud Detection
+// ═══════════════════════════════════════════════════════
+
+model FraudEvent {
+  id        Int            @id @default(autoincrement())
+  uuid      String         @unique @default(uuid()) @db.Uuid
+  userId    Int            @map("user_id")
+  eventType FraudEventType @map("event_type")
+  severity  String         @default("low") @db.VarChar(20) // low, medium, high, critical
+  details   Json           @default("{}")
+  riskScore Float          @default(0) @map("risk_score")
+  resolved  Boolean        @default(false)
+  resolvedAt DateTime?     @map("resolved_at")
+  metadata  Json?          @default("{}")
+  createdAt DateTime       @default(now()) @map("created_at")
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([eventType, severity])
+  @@index([resolved])
+  @@index([riskScore])
+  @@index([createdAt])
+  @@map("fraud_events")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 4 MODELS — Revenue Analytics
+// ═══════════════════════════════════════════════════════
+
+model RevenueSnapshot {
+  id                  Int      @id @default(autoincrement())
+  date                DateTime @unique @db.Date
+  gmv                 Decimal  @default(0) @db.Decimal(14, 2)
+  platformRevenue     Decimal  @default(0) @map("platform_revenue") @db.Decimal(14, 2)
+  escrowVolume        Decimal  @default(0) @map("escrow_volume") @db.Decimal(14, 2)
+  subscriptionRevenue Decimal  @default(0) @map("subscription_revenue") @db.Decimal(14, 2)
+  boostRevenue        Decimal  @default(0) @map("boost_revenue") @db.Decimal(14, 2)
+  referralPayouts     Decimal  @default(0) @map("referral_payouts") @db.Decimal(14, 2)
+  netRevenue          Decimal  @default(0) @map("net_revenue") @db.Decimal(14, 2)
+  activeSubscriptions Int      @default(0) @map("active_subscriptions")
+  newSubscriptions    Int      @default(0) @map("new_subscriptions")
+  totalOrders         Int      @default(0) @map("total_orders")
+  metadata            Json?    @default("{}")
+  createdAt           DateTime @default(now()) @map("created_at")
+
+  @@index([date])
+  @@map("revenue_snapshots")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 4 MODELS — Audit Trail
+// ═══════════════════════════════════════════════════════
+
+model FinancialAuditLog {
+  id            Int      @id @default(autoincrement())
+  uuid          String   @unique @default(uuid()) @db.Uuid
+  actorId       Int      @map("actor_id")
+  action        String   @db.VarChar(100)
+  targetType    String   @map("target_type") @db.VarChar(50)
+  targetId      Int      @map("target_id")
+  previousState Json?    @map("previous_state")
+  newState      Json?    @map("new_state")
+  reason        String?  @db.Text
+  ipAddress     String?  @map("ip_address") @db.VarChar(50)
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  // Relations
+  actor User @relation("FinancialAuditor", fields: [actorId], references: [id])
+
+  @@index([actorId])
+  @@index([targetType, targetId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("financial_audit_logs")
 }
 

@@ -1,0 +1,14 @@
+import { Router } from 'express';
+import * as ctrl from './report.controller.js';
+import { authMiddleware } from '../../api/middlewares/index.js';
+import { requireAdmin } from '../../api/middlewares/index.js';
+const router = Router();
+router.use(authMiddleware, requireAdmin());
+router.get('/dashboard', ctrl.getDashboard);
+router.get('/mrr', ctrl.getMRR);
+router.post('/snapshots', ctrl.createSnapshot);
+router.get('/snapshots', ctrl.getSnapshots);
+router.get('/escrow-summary', ctrl.getEscrowSummary);
+router.get('/subscription-summary', ctrl.getSubscriptionSummary);
+router.get('/payout-summary', ctrl.getPayoutSummary);
+export { router as financialReportRoutes };

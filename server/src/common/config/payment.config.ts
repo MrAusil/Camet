@@ -1,3 +1,9 @@
+interface CommissionTier {
+  minVolume: number;
+  maxVolume: number;
+  rate: number;
+}
+
 export const paymentConfig = {
   provider: (process.env.PAYMENT_PROVIDER ?? 'simulated') as string,
   webhookSecret: (process.env.WEBHOOK_SECRET ?? 'whsec_dev_secret_key_32chars_min') as string,
@@ -78,4 +84,4 @@ export const paymentConfig = {
     suspiciousAmountThreshold: 50000,
     riskScoreThreshold: 75,
   },
-} as const;
+};

@@ -1,7 +1,6 @@
 import { prisma } from '../../common/database/index.js';
-import { TransactionHelper } from '../../common/database/index.js';
 import { WalletService } from '../wallets/wallet.service.js';
-import { NotFoundError, BadRequestError, ForbiddenError } from '../../common/errors/index.js';
+import { NotFoundError, BadRequestError } from '../../common/errors/index.js';
 import { eventBus, EventTypes } from '../../common/events/index.js';
 import type { EventType } from '../../common/events/index.js';
 import { paymentConfig } from '../../common/config/index.js';
@@ -96,7 +95,7 @@ export class PayoutService {
     return updated;
   }
 
-  async reject(payoutId: number, adminId: number, reason: string): Promise<unknown> {
+  async reject(payoutId: number, _adminId: number, reason: string): Promise<unknown> {
     const payout = await prisma.payout.findFirst({ where: { id: payoutId } });
     if (!payout) throw new NotFoundError('Payout');
 

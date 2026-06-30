@@ -1,10 +1,8 @@
-import { prisma } from '../../common/database/index.js';
 import { TransactionHelper } from '../../common/database/index.js';
 import { WalletRepository } from './wallet.repository.js';
-import { NotFoundError, BadRequestError, ConflictError } from '../../common/errors/index.js';
+import { NotFoundError, BadRequestError } from '../../common/errors/index.js';
 import { eventBus, EventTypes } from '../../common/events/index.js';
 import type { EventType } from '../../common/events/index.js';
-import { logger } from '../../common/logging/index.js';
 import type { Prisma, Wallet, WalletTransaction } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 

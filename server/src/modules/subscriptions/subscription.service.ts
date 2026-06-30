@@ -4,7 +4,7 @@ import { NotFoundError, BadRequestError } from '../../common/errors/index.js';
 import { eventBus, EventTypes } from '../../common/events/index.js';
 import type { EventType } from '../../common/events/index.js';
 import { paymentConfig } from '../../common/config/index.js';
-import type { Prisma, SubscriptionPlan, BillingCycle, SubscriptionStatus } from '@prisma/client';
+import type { SubscriptionPlan, BillingCycle } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 import { EntitlementService } from './entitlement.service.js';
 

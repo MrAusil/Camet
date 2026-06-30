@@ -1,4 +1,3 @@
-import { prisma } from '../../common/database/index.js';
 import { TransactionHelper } from '../../common/database/index.js';
 import { EscrowRepository } from './escrow.repository.js';
 import { canTransition, validateActorForTransition } from './escrow.state-machine.js';
@@ -6,9 +5,8 @@ import { WalletService } from '../wallets/wallet.service.js';
 import { NotFoundError, BadRequestError, ForbiddenError } from '../../common/errors/index.js';
 import { eventBus, EventTypes } from '../../common/events/index.js';
 import type { EventType } from '../../common/events/index.js';
-import { logger } from '../../common/logging/index.js';
 import { paymentConfig } from '../../common/config/index.js';
-import type { Prisma, EscrowStatus } from '@prisma/client';
+import type { EscrowStatus, EscrowReleaseType } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 
 export class EscrowService {
@@ -140,10 +138,10 @@ export class EscrowService {
         where: { id: escrowId },
         data: {
           status: finalStatus as EscrowStatus,
-          releaseType: releaseType as Prisma.EnumEscrowReleaseTypeFilter extends never ? never : 'full',
+          releaseType: releaseType as EscrowReleaseType,
           releasedAmount: { increment: new Decimal(amountToRelease) },
           releasedAt: isFullyReleased ? new Date() : undefined,
-        } as Prisma.EscrowUncheckedUpdateInput,
+        },
       });
 
       await tx.escrowEvent.create({

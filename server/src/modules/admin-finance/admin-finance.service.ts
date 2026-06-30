@@ -2,8 +2,6 @@ import { prisma } from '../../common/database/index.js';
 import { WalletService } from '../wallets/wallet.service.js';
 import { EscrowService } from '../escrow/escrow.service.js';
 import { RewardService } from '../rewards/reward.service.js';
-import { NotFoundError, BadRequestError } from '../../common/errors/index.js';
-import { logger } from '../../common/logging/index.js';
 import type { Prisma } from '@prisma/client';
 
 export class AdminFinanceService {

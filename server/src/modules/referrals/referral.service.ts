@@ -5,7 +5,6 @@ import { eventBus, EventTypes } from '../../common/events/index.js';
 import type { EventType } from '../../common/events/index.js';
 import { paymentConfig } from '../../common/config/index.js';
 import { randomBytes } from 'node:crypto';
-import type { Prisma, ReferralStatus } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 
 export class ReferralService {

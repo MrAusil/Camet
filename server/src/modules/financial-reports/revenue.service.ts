@@ -1,7 +1,6 @@
 import { prisma } from '../../common/database/index.js';
 import { eventBus, EventTypes } from '../../common/events/index.js';
 import type { EventType } from '../../common/events/index.js';
-import type { Prisma } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 
 export class RevenueService {
@@ -14,7 +13,7 @@ export class RevenueService {
     dayEnd.setDate(dayEnd.getDate() + 1);
 
     const [gmvResult, commissionResult, escrowResult, subResult, boostResult, referralResult, ordersCount, newSubs, activeSubs] = await Promise.all([
-      prisma.order.aggregate({ where: { createdAt: { gte: dayStart, lt: dayEnd } }, _sum: { totalPrice: true } }),
+      prisma.order.aggregate({ where: { createdAt: { gte: dayStart, lt: dayEnd } }, _sum: { totalAmount: true } }),
       prisma.commissionRecord.aggregate({ where: { createdAt: { gte: dayStart, lt: dayEnd } }, _sum: { commissionAmount: true } }),
       prisma.escrow.aggregate({ where: { createdAt: { gte: dayStart, lt: dayEnd } }, _sum: { amount: true } }),
       prisma.walletTransaction.aggregate({ where: { type: 'subscription', createdAt: { gte: dayStart, lt: dayEnd }, status: 'completed' }, _sum: { amount: true } }),
@@ -25,7 +24,7 @@ export class RevenueService {
       prisma.subscription.count({ where: { status: 'sub_active', plan: { not: 'free' } } }),
     ]);
 
-    const gmv = Number(gmvResult._sum.totalPrice ?? 0);
+    const gmv = Number(gmvResult._sum?.totalAmount ?? 0);
     const platformRevenue = Number(commissionResult._sum.commissionAmount ?? 0);
     const escrowVolume = Number(escrowResult._sum.amount ?? 0);
     const subscriptionRevenue = Number(subResult._sum.amount ?? 0);

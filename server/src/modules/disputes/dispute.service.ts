@@ -1,5 +1,4 @@
 import { prisma } from '../../common/database/index.js';
-import { TransactionHelper } from '../../common/database/index.js';
 import { NotFoundError, BadRequestError, ForbiddenError } from '../../common/errors/index.js';
 import { eventBus, EventTypes } from '../../common/events/index.js';
 import type { EventType } from '../../common/events/index.js';

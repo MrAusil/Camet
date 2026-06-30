@@ -2,7 +2,6 @@ import { prisma } from '../../common/database/index.js';
 import { NotFoundError } from '../../common/errors/index.js';
 import { eventBus, EventTypes } from '../../common/events/index.js';
 import type { EventType } from '../../common/events/index.js';
-import type { Prisma, InvoiceStatus } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 
 let invoiceCounter = 0;

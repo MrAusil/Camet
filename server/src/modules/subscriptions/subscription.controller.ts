@@ -13,7 +13,7 @@ const entitlementSvc = new EntitlementService();
  *     tags: [Subscriptions]
  *     summary: Get available plans
  */
-export async function getPlans(req: Request, res: Response, next: NextFunction): Promise<void> {
+export async function getPlans(_req: Request, res: Response, next: NextFunction): Promise<void> {
   try { ApiResponse.success(res, await svc.getPlans()); } catch (e) { next(e); }
 }
 

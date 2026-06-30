@@ -1,6 +1,5 @@
 import { prisma } from '../../common/database/index.js';
 import { paymentConfig } from '../../common/config/index.js';
-import type { Prisma } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 
 export class CommissionService {

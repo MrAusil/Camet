@@ -17,6 +17,8 @@ import {
 } from './api/middlewares/index.js';
 import { apiRoutes } from './routes.js';
 import { swaggerConfig } from './common/docs/swagger.config.js';
+import { metricsMiddleware, metricsHandler, healthHandler, readinessHandler, initMetrics } from './modules/monitoring/index.js';
+import { initScheduler } from './scheduler.js';
 
 export function createApp(): express.Express {
   const app = express();
@@ -38,11 +40,19 @@ export function createApp(): express.Express {
   app.use(requestIdMiddleware);
   app.use(requestLogger);
 
+  // ─── Phase 5: Prometheus Metrics Middleware ──────────
+  app.use(metricsMiddleware);
+
   // ─── Rate Limiting ───────────────────────────────────
   app.use(globalRateLimiter);
 
   // ─── Static Files (uploads) ──────────────────────────
   app.use('/uploads', express.static(env.STORAGE_LOCAL_PATH));
+
+  // ─── Phase 5: Observability Endpoints ───────────────
+  app.get('/health', healthHandler);
+  app.get('/health/ready', readinessHandler);
+  app.get('/metrics', metricsHandler);
 
   // ─── API Routes ──────────────────────────────────────
   app.use(env.API_PREFIX, apiRoutes);
@@ -51,7 +61,7 @@ export function createApp(): express.Express {
   const swaggerSpec = swaggerJsdoc(swaggerConfig);
   app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
     customCss: '.swagger-ui .topbar { display: none }',
-    customSiteTitle: 'CAMET API Docs',
+    customSiteTitle: 'CAMET API Docs v5',
   }));
   app.get('/api/docs.json', (_req, res) => {
     res.setHeader('Content-Type', 'application/json');
@@ -61,6 +71,10 @@ export function createApp(): express.Express {
   // ─── 404 & Error Handling ────────────────────────────
   app.use(notFoundHandler);
   app.use(globalErrorHandler);
+
+  // ─── Phase 5: Initialize Metrics & Scheduler ────────
+  initMetrics();
+  initScheduler();
 
   return app;
 }

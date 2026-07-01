@@ -188,7 +188,7 @@ export class ModerationCaseService {
         where: { id: caseId },
         data: { status: 'escalated', priority: 'critical', escalatedAt: new Date() },
       }),
-      this.db.modeRationEscalation.create({
+      this.db.moderationEscalation.create({
         data: { caseId, escalatedBy, escalatedTo, reason },
       }),
     ]);

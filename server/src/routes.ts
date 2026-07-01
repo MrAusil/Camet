@@ -53,6 +53,19 @@ import { fraudRoutes } from './modules/fraud/index.js';
 import { financialReportRoutes } from './modules/financial-reports/index.js';
 import { adminFinanceRoutes } from './modules/admin-finance/index.js';
 
+// Phase 5 modules
+import { adminRouter } from './modules/admin/index.js';
+import { moderationCaseRouter } from './modules/moderation/index.js';
+import { auditRouter } from './modules/audit/index.js';
+import { featureFlagsRouter } from './modules/feature-flags/index.js';
+import { platformSettingsRouter } from './modules/platform-settings/index.js';
+import { recommendationsRouter } from './modules/recommendations/index.js';
+import { rankingRouter } from './modules/ranking/index.js';
+import { experimentsRouter } from './modules/experiments/index.js';
+import { warehouseRouter } from './modules/analytics-warehouse/index.js';
+import { campusNetworkRouter } from './modules/campus-network/index.js';
+import { complianceRouter } from './modules/compliance/index.js';
+
 const router = Router();
 
 // Phase 1
@@ -114,5 +127,17 @@ router.use('/fraud', fraudRoutes);
 router.use('/financial-reports', financialReportRoutes);
 router.use('/admin/finance', adminFinanceRoutes);
 
-export { router as apiRoutes };
+// Phase 5 — Platform Operations
+router.use('/admin', adminRouter);
+router.use('/moderation/cases', moderationCaseRouter);
+router.use('/audit', auditRouter);
+router.use('/feature-flags', featureFlagsRouter);
+router.use('/platform-settings', platformSettingsRouter);
+router.use('/recommendations', recommendationsRouter);
+router.use('/ranking', rankingRouter);
+router.use('/experiments', experimentsRouter);
+router.use('/analytics/warehouse', warehouseRouter);
+router.use('/campus-network', campusNetworkRouter);
+router.use('/compliance', complianceRouter);
 
+export { router as apiRoutes };

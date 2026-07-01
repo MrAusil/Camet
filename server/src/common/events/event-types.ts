@@ -153,6 +153,62 @@ export const EventTypes = {
 
   // Phase 4 — Revenue
   REVENUE_SNAPSHOT_CREATED: 'revenue.snapshot_created',
+
+  // Phase 5 — Admin
+  ADMIN_ACTION_PERFORMED: 'admin.action_performed',
+  ADMIN_USER_CREATED: 'admin.user_created',
+  ADMIN_ROLE_CHANGED: 'admin.role_changed',
+  ADMIN_PERMISSION_UPDATED: 'admin.permission_updated',
+  ADMIN_BULK_ACTION: 'admin.bulk_action',
+
+  // Phase 5 — Moderation Cases
+  MODERATION_CASE_CREATED: 'moderation.case_created',
+  MODERATION_CASE_ASSIGNED: 'moderation.case_assigned',
+  MODERATION_CASE_ESCALATED: 'moderation.case_escalated',
+  MODERATION_CASE_RESOLVED: 'moderation.case_resolved',
+  MODERATION_CASE_DISMISSED: 'moderation.case_dismissed',
+  MODERATION_EVIDENCE_ADDED: 'moderation.evidence_added',
+
+  // Phase 5 — Feature Flags
+  FEATURE_FLAG_CREATED: 'feature_flag.created',
+  FEATURE_FLAG_UPDATED: 'feature_flag.updated',
+  FEATURE_FLAG_TOGGLED: 'feature_flag.toggled',
+  FEATURE_FLAG_KILL_SWITCH: 'feature_flag.kill_switch',
+
+  // Phase 5 — Experiments
+  EXPERIMENT_STARTED: 'experiment.started',
+  EXPERIMENT_CONCLUDED: 'experiment.concluded',
+  EXPERIMENT_USER_ASSIGNED: 'experiment.user_assigned',
+  EXPERIMENT_CONVERSION: 'experiment.conversion',
+
+  // Phase 5 — Ranking
+  RANKING_SCORE_UPDATED: 'ranking.score_updated',
+  RANKING_CONFIG_UPDATED: 'ranking.config_updated',
+
+  // Phase 5 — Recommendations
+  RECOMMENDATION_GENERATED: 'recommendation.generated',
+  RECOMMENDATION_SIGNAL_UPDATED: 'recommendation.signal_updated',
+
+  // Phase 5 — Compliance
+  COMPLIANCE_REQUEST_SUBMITTED: 'compliance.request_submitted',
+  COMPLIANCE_REQUEST_PROCESSED: 'compliance.request_processed',
+  DATA_EXPORT_COMPLETED: 'compliance.data_export_completed',
+  CONSENT_UPDATED: 'compliance.consent_updated',
+
+  // Phase 5 — Security
+  SECURITY_EVENT_DETECTED: 'security.event_detected',
+  SECURITY_EVENT_RESOLVED: 'security.event_resolved',
+  SUSPICIOUS_LOGIN_DETECTED: 'security.suspicious_login',
+  PRIVILEGE_ESCALATION_DETECTED: 'security.privilege_escalation',
+
+  // Phase 5 — Audit
+  AUDIT_LOG_CREATED: 'audit.log_created',
+
+  // Phase 5 — Platform
+  PLATFORM_SETTING_UPDATED: 'platform.setting_updated',
+  CAMPUS_RELATIONSHIP_CREATED: 'campus.relationship_created',
+  WAREHOUSE_SNAPSHOT_CREATED: 'warehouse.snapshot_created',
+  WAREHOUSE_EVENTS_FLUSHED: 'warehouse.events_flushed',
 } as const;
 
 export type EventType = (typeof EventTypes)[keyof typeof EventTypes];
@@ -162,4 +218,9 @@ export interface DomainEvent<T = unknown> {
   payload: T;
   timestamp: Date;
   userId?: number;
+  correlationId?: string;
+  requestId?: string;
+  sessionId?: string;
+  ipAddress?: string;
+  metadata?: Record<string, unknown>;
 }

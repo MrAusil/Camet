@@ -249,6 +249,34 @@ model User {
   disputesModerated      Dispute[]                 @relation("DisputeModerator")
   escrowEventsActed      EscrowEvent[]             @relation("EscrowActor")
 
+  // Phase 5 Relations
+  adminUser              AdminUser?
+  auditLogs              AuditLog[]              @relation("AuditActor")
+  recommendationSignals  RecommendationSignal[]
+  recommendationResults  RecommendationResult[]
+  experimentAssignments  ExperimentAssignment[]
+  experimentConversions  ExperimentConversion[]
+  moderationCasesReported ModerationCase[]       @relation("CaseReporter")
+  moderationCasesAssigned ModerationCase[]       @relation("CaseAssignee")
+  moderationEvidenceSubmitted ModerationEvidence[]
+  moderatorNotes         ModeratorNote[]
+  moderationEscalationsFrom ModerationEscalation[] @relation("EscalationFrom")
+  moderationEscalationsTo   ModerationEscalation[] @relation("EscalationTo")
+  moderationQueueItems   ModerationQueueItem[]
+  platformSettingsUpdated PlatformSetting[]
+  complianceRequestsUser  ComplianceRequest[]    @relation("ComplianceUser")
+  complianceRequestsProcessed ComplianceRequest[] @relation("ComplianceProcessor")
+  consentRecords         ConsentRecord[]
+  securityEventsUser     SecurityEvent[]        @relation("SecurityEventUser")
+  securityEventsResolved SecurityEvent[]        @relation("SecurityEventResolver")
+  deviceSessions         DeviceSession[]
+  loginHistory           LoginHistory[]
+  legalHoldsHeld         LegalHold[]            @relation("HeldUser")
+  legalHoldsIssued       LegalHold[]            @relation("HoldIssuer")
+  legalHoldsReleased     LegalHold[]            @relation("HoldReleaser")
+  governanceViolations   GovernanceViolation[]
+  governanceViolationsResolved GovernanceViolation[] @relation("ViolationResolver")
+
   @@index([email])
   @@index([role])
   @@index([status])
@@ -299,8 +327,13 @@ model College {
   updatedAt DateTime      @updatedAt @map("updated_at")
 
   // Relations
-  profiles  Profile[]
-  campusHub CampusHub?
+  profiles   Profile[]
+  campusHub  CampusHub?
+
+  // Phase 5 Relations
+  campusRelationshipsA CampusRelationship[] @relation("CampusRelationshipA")
+  campusRelationshipsB CampusRelationship[] @relation("CampusRelationshipB")
+  campusAnalytics      CampusAnalytics[]
 
   @@index([slug])
   @@index([domain])
@@ -2100,3 +2133,985 @@ model FinancialAuditLog {
   @@map("financial_audit_logs")
 }
 
+// ═══════════════════════════════════════════════════════
+// PHASE 5 ENUMS
+// ═══════════════════════════════════════════════════════
+
+enum AdminRole {
+  support_agent
+  moderator
+  finance_admin
+  operations_admin
+  growth_admin
+  super_admin
+
+  @@map("admin_role")
+}
+
+enum ModerationCaseStatus {
+  open
+  in_review
+  escalated
+  resolved
+  dismissed
+
+  @@map("moderation_case_status")
+}
+
+enum ModerationPriority {
+  low
+  normal
+  high
+  critical
+  emergency
+
+  @@map("moderation_priority")
+}
+
+enum ModerationEvidenceType {
+  screenshot
+  recording
+  document
+  link
+  text
+
+  @@map("moderation_evidence_type")
+}
+
+enum FeatureFlagScope {
+  global
+  campus
+  user
+  role
+  percentage
+
+  @@map("feature_flag_scope")
+}
+
+enum ExperimentStatus {
+  draft
+  running
+  paused
+  concluded
+
+  @@map("experiment_status")
+}
+
+enum AuditAction {
+  create
+  read
+  update
+  delete
+  login
+  logout
+  export
+  ban
+  unban
+  suspend
+  escalate
+  resolve
+  approve
+  reject
+  bulk_action
+
+  @@map("audit_action")
+}
+
+enum RankingEntityType {
+  service
+  freelancer
+  startup
+  campus
+
+  @@map("ranking_entity_type")
+}
+
+enum ComplianceRequestType {
+  data_export
+  account_deletion
+  data_rectification
+  consent_withdrawal
+  audit_request
+  legal_hold
+
+  @@map("compliance_request_type")
+}
+
+enum ComplianceRequestStatus {
+  received
+  processing
+  completed
+  rejected
+
+  @@map("compliance_request_status")
+}
+
+enum SecurityEventType {
+  suspicious_login
+  multiple_failed_logins
+  unusual_withdrawal
+  privilege_escalation
+  suspicious_activity
+  device_change
+  ip_change
+  api_abuse
+  rate_limit_exceeded
+
+  @@map("security_event_type")
+}
+
+enum SecurityEventSeverity {
+  info
+  low
+  medium
+  high
+  critical
+
+  @@map("security_event_severity")
+}
+
+enum JobStatus {
+  queued
+  processing
+  completed
+  failed
+  retrying
+  dead
+
+  @@map("job_status")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 5 MODELS — Admin RBAC
+// ═══════════════════════════════════════════════════════
+
+model AdminUser {
+  id          Int       @id @default(autoincrement())
+  userId      Int       @unique @map("user_id")
+  role        AdminRole @default(support_agent)
+  isActive    Boolean   @default(true) @map("is_active")
+  mfaEnabled  Boolean   @default(false) @map("mfa_enabled")
+  mfaSecret   String?   @map("mfa_secret") @db.VarChar(100)
+  lastLoginAt DateTime? @map("last_login_at")
+  lastLoginIp String?   @map("last_login_ip") @db.VarChar(50)
+  permissions String[]  @default([])
+  metadata    Json?     @default("{}")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessions    AdminSession[]
+  actionLogs  AdminActionLog[]
+
+  @@index([role])
+  @@index([isActive])
+  @@map("admin_users")
+}
+
+model AdminSession {
+  id          Int       @id @default(autoincrement())
+  adminUserId Int       @map("admin_user_id")
+  token       String    @unique @db.VarChar(500)
+  ipAddress   String?   @map("ip_address") @db.VarChar(50)
+  userAgent   String?   @map("user_agent") @db.VarChar(500)
+  expiresAt   DateTime  @map("expires_at")
+  revokedAt   DateTime? @map("revoked_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  adminUser   AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+
+  @@index([adminUserId])
+  @@index([token])
+  @@index([expiresAt])
+  @@map("admin_sessions")
+}
+
+model AdminActionLog {
+  id            Int       @id @default(autoincrement())
+  uuid          String    @unique @default(uuid()) @db.Uuid
+  adminUserId   Int       @map("admin_user_id")
+  action        String    @db.VarChar(100)
+  targetType    String?   @map("target_type") @db.VarChar(50)
+  targetId      Int?      @map("target_id")
+  description   String?   @db.Text
+  previousState Json?     @map("previous_state")
+  newState      Json?     @map("new_state")
+  ipAddress     String?   @map("ip_address") @db.VarChar(50)
+  userAgent     String?   @map("user_agent") @db.VarChar(500)
+  metadata      Json?     @default("{}")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  adminUser     AdminUser @relation(fields: [adminUserId], references: [id])
+
+  @@index([adminUserId, createdAt])
+  @@index([targetType, targetId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("admin_action_logs")
+}
+
+model AdminRolePermission {
+  id         Int       @id @default(autoincrement())
+  role       AdminRole
+  permission String    @db.VarChar(100)
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@unique([role, permission])
+  @@index([role])
+  @@map("admin_role_permissions")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 5 MODELS — Enhanced Moderation Cases
+// ═══════════════════════════════════════════════════════
+
+model ModerationCase {
+  id             Int                  @id @default(autoincrement())
+  uuid           String               @unique @default(uuid()) @db.Uuid
+  caseNumber     String               @unique @map("case_number") @db.VarChar(30)
+  reportId       Int?                 @map("report_id")
+  targetType     String               @map("target_type") @db.VarChar(50)
+  targetId       Int                  @map("target_id")
+  reportedBy     Int                  @map("reported_by")
+  assignedTo     Int?                 @map("assigned_to")
+  status         ModerationCaseStatus @default(open)
+  priority       ModerationPriority   @default(normal)
+  category       String               @db.VarChar(100)
+  title          String               @db.VarChar(300)
+  description    String?              @db.Text
+  tags           String[]             @default([])
+  escalatedAt    DateTime?            @map("escalated_at")
+  resolvedAt     DateTime?            @map("resolved_at")
+  resolution     String?              @db.Text
+  resolutionCode String?              @map("resolution_code") @db.VarChar(50)
+  metadata       Json?                @default("{}")
+  createdAt      DateTime             @default(now()) @map("created_at")
+  updatedAt      DateTime             @updatedAt @map("updated_at")
+
+  reporter       User                   @relation("CaseReporter", fields: [reportedBy], references: [id])
+  assignee       User?                  @relation("CaseAssignee", fields: [assignedTo], references: [id])
+  evidence       ModerationEvidence[]
+  notes          ModeratorNote[]
+  escalations    ModerationEscalation[]
+  queueItems     ModerationQueueItem[]
+
+  @@index([status, priority])
+  @@index([assignedTo, status])
+  @@index([targetType, targetId])
+  @@index([reportedBy])
+  @@index([caseNumber])
+  @@index([createdAt])
+  @@map("moderation_cases")
+}
+
+model ModerationEvidence {
+  id           Int                    @id @default(autoincrement())
+  caseId       Int                    @map("case_id")
+  submittedBy  Int                    @map("submitted_by")
+  evidenceType ModerationEvidenceType @map("evidence_type")
+  content      String                 @db.Text
+  fileUrl      String?                @map("file_url") @db.VarChar(2000)
+  fileName     String?                @map("file_name") @db.VarChar(500)
+  metadata     Json?                  @default("{}")
+  createdAt    DateTime               @default(now()) @map("created_at")
+
+  case         ModerationCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  submitter    User           @relation(fields: [submittedBy], references: [id])
+
+  @@index([caseId])
+  @@map("moderation_evidence")
+}
+
+model ModeratorNote {
+  id         Int            @id @default(autoincrement())
+  caseId     Int            @map("case_id")
+  authorId   Int            @map("author_id")
+  content    String         @db.Text
+  isInternal Boolean        @default(true) @map("is_internal")
+  createdAt  DateTime       @default(now()) @map("created_at")
+
+  case       ModerationCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  author     User           @relation(fields: [authorId], references: [id])
+
+  @@index([caseId, createdAt])
+  @@map("moderator_notes")
+}
+
+model ModerationEscalation {
+  id          Int            @id @default(autoincrement())
+  caseId      Int            @map("case_id")
+  escalatedBy Int            @map("escalated_by")
+  escalatedTo Int?           @map("escalated_to")
+  reason      String         @db.Text
+  createdAt   DateTime       @default(now()) @map("created_at")
+
+  case        ModerationCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  escalator   User           @relation("EscalationFrom", fields: [escalatedBy], references: [id])
+  escalatee   User?          @relation("EscalationTo", fields: [escalatedTo], references: [id])
+
+  @@index([caseId])
+  @@map("moderation_escalations")
+}
+
+model ModerationQueueItem {
+  id         Int                @id @default(autoincrement())
+  caseId     Int                @map("case_id")
+  priority   ModerationPriority @default(normal)
+  score      Float              @default(0)
+  assignedTo Int?               @map("assigned_to")
+  dequeuedAt DateTime?          @map("dequeued_at")
+  createdAt  DateTime           @default(now()) @map("created_at")
+
+  case       ModerationCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  assignee   User?          @relation(fields: [assignedTo], references: [id])
+
+  @@index([priority, score])
+  @@index([assignedTo])
+  @@map("moderation_queue_items")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 5 MODELS — Recommendation Engine
+// ═══════════════════════════════════════════════════════
+
+model RecommendationSignal {
+  id         Int       @id @default(autoincrement())
+  userId     Int       @map("user_id")
+  entityType String    @map("entity_type") @db.VarChar(50)
+  entityId   Int       @map("entity_id")
+  signalType String    @map("signal_type") @db.VarChar(50)
+  score      Float     @default(0)
+  metadata   Json?     @default("{}")
+  expiresAt  DateTime? @map("expires_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, entityType, entityId, signalType])
+  @@index([userId, entityType])
+  @@index([entityType, entityId])
+  @@index([signalType, score])
+  @@index([expiresAt])
+  @@map("recommendation_signals")
+}
+
+model RecommendationResult {
+  id                 Int      @id @default(autoincrement())
+  userId             Int      @map("user_id")
+  recommendationType String   @map("recommendation_type") @db.VarChar(50)
+  results            Json     @default("[]")
+  generatedAt        DateTime @default(now()) @map("generated_at")
+  expiresAt          DateTime @map("expires_at")
+
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, recommendationType])
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("recommendation_results")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 5 MODELS — Ranking Engine
+// ═══════════════════════════════════════════════════════
+
+model RankingScore {
+  id              Int               @id @default(autoincrement())
+  entityType      RankingEntityType @map("entity_type")
+  entityId        Int               @map("entity_id")
+  score           Float             @default(0)
+  scoreBreakdown  Json              @default("{}") @map("score_breakdown")
+  boostMultiplier Float             @default(1.0) @map("boost_multiplier")
+  campusId        Int?              @map("campus_id")
+  computedAt      DateTime          @default(now()) @map("computed_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+
+  @@unique([entityType, entityId])
+  @@index([entityType, score])
+  @@index([campusId, entityType, score])
+  @@index([computedAt])
+  @@map("ranking_scores")
+}
+
+model RankingConfig {
+  id          Int               @id @default(autoincrement())
+  entityType  RankingEntityType @map("entity_type")
+  name        String            @db.VarChar(100)
+  weights     Json              @default("{}")
+  isActive    Boolean           @default(true) @map("is_active")
+  description String?           @db.Text
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+
+  @@unique([entityType, isActive])
+  @@map("ranking_configs")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 5 MODELS — Feature Flags
+// ═══════════════════════════════════════════════════════
+
+model FeatureFlag {
+  id             Int              @id @default(autoincrement())
+  key            String           @unique @db.VarChar(100)
+  name           String           @db.VarChar(200)
+  description    String?          @db.Text
+  isEnabled      Boolean          @default(false) @map("is_enabled")
+  scope          FeatureFlagScope @default(global)
+  rolloutPercent Float            @default(100) @map("rollout_percent")
+  allowedRoles   String[]         @default([]) @map("allowed_roles")
+  environment    String           @default("all") @db.VarChar(20)
+  killSwitch     Boolean          @default(false) @map("kill_switch")
+  metadata       Json?            @default("{}")
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+
+  overrides      FeatureFlagOverride[]
+
+  @@index([key])
+  @@index([isEnabled, environment])
+  @@index([scope])
+  @@map("feature_flags")
+}
+
+model FeatureFlagOverride {
+  id         Int         @id @default(autoincrement())
+  flagId     Int         @map("flag_id")
+  targetType String      @map("target_type") @db.VarChar(20)
+  targetId   String      @map("target_id") @db.VarChar(100)
+  isEnabled  Boolean     @map("is_enabled")
+  reason     String?     @db.VarChar(500)
+  expiresAt  DateTime?   @map("expires_at")
+  createdAt  DateTime    @default(now()) @map("created_at")
+
+  flag       FeatureFlag @relation(fields: [flagId], references: [id], onDelete: Cascade)
+
+  @@unique([flagId, targetType, targetId])
+  @@index([flagId])
+  @@index([targetType, targetId])
+  @@map("feature_flag_overrides")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 5 MODELS — Experiments (A/B Testing)
+// ═══════════════════════════════════════════════════════
+
+model Experiment {
+  id             Int              @id @default(autoincrement())
+  uuid           String           @unique @default(uuid()) @db.Uuid
+  name           String           @db.VarChar(200)
+  description    String?          @db.Text
+  hypothesis     String?          @db.Text
+  status         ExperimentStatus @default(draft)
+  startedAt      DateTime?        @map("started_at")
+  concludedAt    DateTime?        @map("concluded_at")
+  targetMetric   String           @map("target_metric") @db.VarChar(100)
+  trafficPercent Float            @default(100) @map("traffic_percent")
+  campusId       Int?             @map("campus_id")
+  metadata       Json?            @default("{}")
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+
+  variants       ExperimentVariant[]
+  assignments    ExperimentAssignment[]
+  conversions    ExperimentConversion[]
+
+  @@index([status])
+  @@index([campusId])
+  @@map("experiments")
+}
+
+model ExperimentVariant {
+  id           Int        @id @default(autoincrement())
+  experimentId Int        @map("experiment_id")
+  name         String     @db.VarChar(100)
+  description  String?    @db.Text
+  trafficSplit Float      @map("traffic_split")
+  config       Json       @default("{}")
+  isControl    Boolean    @default(false) @map("is_control")
+
+  experiment   Experiment @relation(fields: [experimentId], references: [id], onDelete: Cascade)
+  assignments  ExperimentAssignment[]
+
+  @@unique([experimentId, name])
+  @@index([experimentId])
+  @@map("experiment_variants")
+}
+
+model ExperimentAssignment {
+  id           Int               @id @default(autoincrement())
+  experimentId Int               @map("experiment_id")
+  variantId    Int               @map("variant_id")
+  userId       Int               @map("user_id")
+  assignedAt   DateTime          @default(now()) @map("assigned_at")
+
+  experiment   Experiment        @relation(fields: [experimentId], references: [id], onDelete: Cascade)
+  variant      ExperimentVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([experimentId, userId])
+  @@index([experimentId, variantId])
+  @@index([userId])
+  @@map("experiment_assignments")
+}
+
+model ExperimentConversion {
+  id           Int        @id @default(autoincrement())
+  experimentId Int        @map("experiment_id")
+  userId       Int        @map("user_id")
+  variantId    Int        @map("variant_id")
+  metric       String     @db.VarChar(100)
+  value        Float      @default(1)
+  metadata     Json?      @default("{}")
+  convertedAt  DateTime   @default(now()) @map("converted_at")
+
+  experiment   Experiment @relation(fields: [experimentId], references: [id], onDelete: Cascade)
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([experimentId, variantId])
+  @@index([userId, experimentId])
+  @@index([metric, convertedAt])
+  @@map("experiment_conversions")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 5 MODELS — Enterprise Audit Log
+// ═══════════════════════════════════════════════════════
+
+model AuditLog {
+  id            Int         @id @default(autoincrement())
+  uuid          String      @unique @default(uuid()) @db.Uuid
+  actorId       Int?        @map("actor_id")
+  actorType     String      @default("user") @map("actor_type") @db.VarChar(20)
+  action        AuditAction
+  entityType    String      @map("entity_type") @db.VarChar(50)
+  entityId      String      @map("entity_id") @db.VarChar(100)
+  description   String?     @db.Text
+  previousState Json?       @map("previous_state")
+  newState      Json?       @map("new_state")
+  ipAddress     String?     @map("ip_address") @db.VarChar(50)
+  userAgent     String?     @map("user_agent") @db.VarChar(500)
+  requestId     String?     @map("request_id") @db.VarChar(100)
+  sessionId     String?     @map("session_id") @db.VarChar(100)
+  metadata      Json?       @default("{}")
+  createdAt     DateTime    @default(now()) @map("created_at")
+
+  actor         User?       @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId])
+  @@index([action, createdAt])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 5 MODELS — Platform Settings
+// ═══════════════════════════════════════════════════════
+
+model PlatformSetting {
+  id          Int      @id @default(autoincrement())
+  key         String   @unique @db.VarChar(200)
+  value       Json
+  description String?  @db.Text
+  category    String   @default("general") @db.VarChar(50)
+  scope       String   @default("global") @db.VarChar(20)
+  scopeId     String?  @map("scope_id") @db.VarChar(100)
+  isPublic    Boolean  @default(false) @map("is_public")
+  isEditable  Boolean  @default(true) @map("is_editable")
+  updatedBy   Int?     @map("updated_by")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  updater     User?    @relation(fields: [updatedBy], references: [id], onDelete: SetNull)
+
+  @@index([category])
+  @@index([scope, scopeId])
+  @@index([isPublic])
+  @@map("platform_settings")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 5 MODELS — Campus Network Engine
+// ═══════════════════════════════════════════════════════
+
+model CampusRelationship {
+  id               Int      @id @default(autoincrement())
+  campusAId        Int      @map("campus_a_id")
+  campusBId        Int      @map("campus_b_id")
+  relationshipType String   @map("relationship_type") @db.VarChar(50)
+  strength         Float    @default(0)
+  sharedServices   Int      @default(0) @map("shared_services")
+  sharedOrders     Int      @default(0) @map("shared_orders")
+  isActive         Boolean  @default(true) @map("is_active")
+  metadata         Json?    @default("{}")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  campusA          College  @relation("CampusRelationshipA", fields: [campusAId], references: [id])
+  campusB          College  @relation("CampusRelationshipB", fields: [campusBId], references: [id])
+
+  @@unique([campusAId, campusBId])
+  @@index([campusAId])
+  @@index([campusBId])
+  @@map("campus_relationships")
+}
+
+model CampusAnalytics {
+  id                    Int      @id @default(autoincrement())
+  campusId              Int      @map("campus_id")
+  date                  DateTime @db.Date
+  newUsers              Int      @default(0) @map("new_users")
+  activeUsers           Int      @default(0) @map("active_users")
+  newServices           Int      @default(0) @map("new_services")
+  ordersPlaced          Int      @default(0) @map("orders_placed")
+  ordersCompleted       Int      @default(0) @map("orders_completed")
+  gmv                   Float    @default(0)
+  newStartups           Int      @default(0) @map("new_startups")
+  applicationsSubmitted Int      @default(0) @map("applications_submitted")
+  networkScore          Float    @default(0) @map("network_score")
+  rankInNetwork         Int?     @map("rank_in_network")
+  createdAt             DateTime @default(now()) @map("created_at")
+
+  campus                College  @relation(fields: [campusId], references: [id], onDelete: Cascade)
+
+  @@unique([campusId, date])
+  @@index([campusId, date])
+  @@index([date])
+  @@map("campus_analytics")
+}
+
+model CampusNetworkMetric {
+  id                 Int      @id @default(autoincrement())
+  date               DateTime @db.Date
+  totalCampuses      Int      @default(0) @map("total_campuses")
+  activeCampuses     Int      @default(0) @map("active_campuses")
+  crossCampusOrders  Int      @default(0) @map("cross_campus_orders")
+  crossCampusGmv     Float    @default(0) @map("cross_campus_gmv")
+  networkConnections Int      @default(0) @map("network_connections")
+  avgNetworkScore    Float    @default(0) @map("avg_network_score")
+  topCampusId        Int?     @map("top_campus_id")
+  metadata           Json?    @default("{}")
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  @@unique([date])
+  @@index([date])
+  @@map("campus_network_metrics")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 5 MODELS — Analytics Warehouse
+// ═══════════════════════════════════════════════════════
+
+model WarehouseEvent {
+  id          Int       @id @default(autoincrement())
+  eventType   String    @map("event_type") @db.VarChar(100)
+  userId      Int?      @map("user_id")
+  campusId    Int?      @map("campus_id")
+  entityType  String?   @map("entity_type") @db.VarChar(50)
+  entityId    Int?      @map("entity_id")
+  properties  Json      @default("{}")
+  sessionId   String?   @map("session_id") @db.VarChar(100)
+  ipAddress   String?   @map("ip_address") @db.VarChar(50)
+  batchId     String?   @map("batch_id") @db.VarChar(100)
+  processedAt DateTime? @map("processed_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@index([eventType, createdAt])
+  @@index([userId, eventType])
+  @@index([campusId, eventType])
+  @@index([createdAt])
+  @@index([processedAt])
+  @@map("warehouse_events")
+}
+
+model WarehouseSnapshot {
+  id                     Int      @id @default(autoincrement())
+  date                   DateTime @unique @db.Date
+  totalUsers             Int      @default(0) @map("total_users")
+  newUsers               Int      @default(0) @map("new_users")
+  activeUsers            Int      @default(0) @map("active_users")
+  totalServices          Int      @default(0) @map("total_services")
+  newServices            Int      @default(0) @map("new_services")
+  totalOrders            Int      @default(0) @map("total_orders")
+  newOrders              Int      @default(0) @map("new_orders")
+  completedOrders        Int      @default(0) @map("completed_orders")
+  gmv                    Float    @default(0)
+  platformRevenue        Float    @default(0) @map("platform_revenue")
+  totalSubscriptions     Int      @default(0) @map("total_subscriptions")
+  newSubscriptions       Int      @default(0) @map("new_subscriptions")
+  churnedSubscriptions   Int      @default(0) @map("churned_subscriptions")
+  totalBoosts            Int      @default(0) @map("total_boosts")
+  boostRevenue           Float    @default(0) @map("boost_revenue")
+  totalReferrals         Int      @default(0) @map("total_referrals")
+  convertedReferrals     Int      @default(0) @map("converted_referrals")
+  totalCampuses          Int      @default(0) @map("total_campuses")
+  activeCampuses         Int      @default(0) @map("active_campuses")
+  totalStartups          Int      @default(0) @map("total_startups")
+  totalApplications      Int      @default(0) @map("total_applications")
+  totalMessages          Int      @default(0) @map("total_messages")
+  marketplaceHealthScore Float    @default(0) @map("marketplace_health_score")
+  metadata               Json?    @default("{}")
+  createdAt              DateTime @default(now()) @map("created_at")
+
+  @@index([date])
+  @@map("warehouse_snapshots")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 5 MODELS — Compliance Foundation
+// ═══════════════════════════════════════════════════════
+
+model ComplianceRequest {
+  id            Int                     @id @default(autoincrement())
+  uuid          String                  @unique @default(uuid()) @db.Uuid
+  userId        Int                     @map("user_id")
+  requestType   ComplianceRequestType   @map("request_type")
+  status        ComplianceRequestStatus @default(received)
+  reason        String?                 @db.Text
+  processedBy   Int?                    @map("processed_by")
+  processedAt   DateTime?               @map("processed_at")
+  completedAt   DateTime?               @map("completed_at")
+  exportFileUrl String?                 @map("export_file_url") @db.VarChar(2000)
+  rejectionNote String?                 @map("rejection_note") @db.Text
+  metadata      Json?                   @default("{}")
+  createdAt     DateTime                @default(now()) @map("created_at")
+  updatedAt     DateTime                @updatedAt @map("updated_at")
+
+  user          User  @relation("ComplianceUser", fields: [userId], references: [id])
+  processor     User? @relation("ComplianceProcessor", fields: [processedBy], references: [id])
+
+  @@index([userId, requestType])
+  @@index([status])
+  @@index([createdAt])
+  @@map("compliance_requests")
+}
+
+model ConsentRecord {
+  id          Int      @id @default(autoincrement())
+  userId      Int      @map("user_id")
+  consentType String   @map("consent_type") @db.VarChar(100)
+  granted     Boolean
+  version     String   @db.VarChar(20)
+  ipAddress   String?  @map("ip_address") @db.VarChar(50)
+  userAgent   String?  @map("user_agent") @db.VarChar(500)
+  metadata    Json?    @default("{}")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, consentType])
+  @@index([consentType, granted])
+  @@index([createdAt])
+  @@map("consent_records")
+}
+
+model DataRetentionPolicy {
+  id            Int      @id @default(autoincrement())
+  entityType    String   @unique @map("entity_type") @db.VarChar(100)
+  retentionDays Int      @map("retention_days")
+  isActive      Boolean  @default(true) @map("is_active")
+  description   String?  @db.Text
+  metadata      Json?    @default("{}")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@map("data_retention_policies")
+}
+
+model LegalHold {
+  id         Int       @id @default(autoincrement())
+  userId     Int       @map("user_id")
+  reason     String    @db.Text
+  issuedBy   Int       @map("issued_by")
+  releasedAt DateTime? @map("released_at")
+  releasedBy Int?      @map("released_by")
+  metadata   Json?     @default("{}")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  user       User  @relation("HeldUser", fields: [userId], references: [id])
+  issuer     User  @relation("HoldIssuer", fields: [issuedBy], references: [id])
+  releaser   User? @relation("HoldReleaser", fields: [releasedBy], references: [id])
+
+  @@index([userId])
+  @@index([issuedBy])
+  @@map("legal_holds")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 5 MODELS — Security Hardening
+// ═══════════════════════════════════════════════════════
+
+model SecurityEvent {
+  id          Int                   @id @default(autoincrement())
+  uuid        String                @unique @default(uuid()) @db.Uuid
+  userId      Int?                  @map("user_id")
+  eventType   SecurityEventType     @map("event_type")
+  severity    SecurityEventSeverity @default(low)
+  description String                @db.Text
+  ipAddress   String?               @map("ip_address") @db.VarChar(50)
+  userAgent   String?               @map("user_agent") @db.VarChar(500)
+  deviceId    String?               @map("device_id") @db.VarChar(200)
+  location    Json?
+  riskScore   Float                 @default(0) @map("risk_score")
+  resolved    Boolean               @default(false)
+  resolvedAt  DateTime?             @map("resolved_at")
+  resolvedBy  Int?                  @map("resolved_by")
+  metadata    Json?                 @default("{}")
+  createdAt   DateTime              @default(now()) @map("created_at")
+
+  user        User? @relation("SecurityEventUser", fields: [userId], references: [id], onDelete: SetNull)
+  resolver    User? @relation("SecurityEventResolver", fields: [resolvedBy], references: [id])
+
+  @@index([userId, severity])
+  @@index([eventType, createdAt])
+  @@index([severity, resolved])
+  @@index([riskScore])
+  @@index([createdAt])
+  @@map("security_events")
+}
+
+model DeviceSession {
+  id           Int       @id @default(autoincrement())
+  userId       Int       @map("user_id")
+  deviceId     String    @map("device_id") @db.VarChar(200)
+  deviceType   String?   @map("device_type") @db.VarChar(50)
+  deviceName   String?   @map("device_name") @db.VarChar(200)
+  ipAddress    String?   @map("ip_address") @db.VarChar(50)
+  userAgent    String?   @map("user_agent") @db.VarChar(500)
+  location     Json?
+  isTrusted    Boolean   @default(false) @map("is_trusted")
+  lastActiveAt DateTime  @default(now()) @map("last_active_at")
+  revokedAt    DateTime? @map("revoked_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, deviceId])
+  @@index([userId])
+  @@index([deviceId])
+  @@index([lastActiveAt])
+  @@map("device_sessions")
+}
+
+model LoginHistory {
+  id         Int      @id @default(autoincrement())
+  userId     Int      @map("user_id")
+  success    Boolean
+  ipAddress  String?  @map("ip_address") @db.VarChar(50)
+  userAgent  String?  @map("user_agent") @db.VarChar(500)
+  deviceId   String?  @map("device_id") @db.VarChar(200)
+  location   Json?
+  failReason String?  @map("fail_reason") @db.VarChar(200)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([success, createdAt])
+  @@index([ipAddress])
+  @@map("login_history")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 5 MODELS — Background Jobs
+// ═══════════════════════════════════════════════════════
+
+model JobRecord {
+  id          Int       @id @default(autoincrement())
+  uuid        String    @unique @default(uuid()) @db.Uuid
+  queueName   String    @map("queue_name") @db.VarChar(100)
+  jobName     String    @map("job_name") @db.VarChar(100)
+  bullJobId   String?   @map("bull_job_id") @db.VarChar(200)
+  status      JobStatus @default(queued)
+  payload     Json      @default("{}")
+  result      Json?
+  error       String?   @db.Text
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(3) @map("max_attempts")
+  scheduledAt DateTime? @map("scheduled_at")
+  startedAt   DateTime? @map("started_at")
+  completedAt DateTime? @map("completed_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  @@index([queueName, status])
+  @@index([status, createdAt])
+  @@index([jobName])
+  @@index([createdAt])
+  @@map("job_records")
+}
+
+model DeadLetterJob {
+  id        Int      @id @default(autoincrement())
+  uuid      String   @unique @default(uuid()) @db.Uuid
+  queueName String   @map("queue_name") @db.VarChar(100)
+  jobName   String   @map("job_name") @db.VarChar(100)
+  bullJobId String?  @map("bull_job_id") @db.VarChar(200)
+  payload   Json     @default("{}")
+  error     String   @db.Text
+  attempts  Int      @default(0)
+  failedAt  DateTime @default(now()) @map("failed_at")
+  metadata  Json?    @default("{}")
+
+  @@index([queueName])
+  @@index([failedAt])
+  @@map("dead_letter_jobs")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 5 MODELS — System Metrics
+// ═══════════════════════════════════════════════════════
+
+model SystemMetric {
+  id         Int      @id @default(autoincrement())
+  metricName String   @map("metric_name") @db.VarChar(100)
+  metricType String   @map("metric_type") @db.VarChar(20)
+  value      Float
+  labels     Json?    @default("{}")
+  recordedAt DateTime @default(now()) @map("recorded_at")
+
+  @@index([metricName, recordedAt])
+  @@index([recordedAt])
+  @@map("system_metrics")
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASE 5 MODELS — Governance
+// ═══════════════════════════════════════════════════════
+
+model PlatformPolicy {
+  id          Int      @id @default(autoincrement())
+  slug        String   @unique @db.VarChar(100)
+  title       String   @db.VarChar(300)
+  content     String   @db.Text
+  version     String   @db.VarChar(20)
+  isActive    Boolean  @default(true) @map("is_active")
+  effectiveAt DateTime @map("effective_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([slug, isActive])
+  @@map("platform_policies")
+}
+
+model GovernanceViolation {
+  id          Int      @id @default(autoincrement())
+  userId      Int      @map("user_id")
+  policySlug  String   @map("policy_slug") @db.VarChar(100)
+  severity    String   @db.VarChar(20)
+  description String   @db.Text
+  evidence    Json?    @default("{}")
+  resolvedAt  DateTime? @map("resolved_at")
+  resolvedBy  Int?     @map("resolved_by")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resolver    User?    @relation("ViolationResolver", fields: [resolvedBy], references: [id])
+
+  @@index([userId])
+  @@index([policySlug])
+  @@index([severity])
+  @@map("governance_violations")
+}

@@ -43,7 +43,7 @@ export interface BulkActionPayload {
 }
 
 export class AdminService {
-  private db = PrismaService.getInstance().getClient();
+  private db = PrismaService.getInstance().client;
   private audit = getAuditService();
 
   // ─── Admin User Management ──────────────────────────────────────────────────
@@ -370,10 +370,10 @@ export class AdminService {
       this.db.order.count({ where: { status: { in: ['pending', 'in_progress', 'delivered'] } } }),
       this.db.order.count({ where: { status: 'completed' } }),
       this.db.order.count({ where: { status: 'disputed' } }),
-      this.db.order.aggregate({ where: { status: 'completed' }, _sum: { totalAmount: true, platformFee: true } }),
+      this.db.order.aggregate({ where: { status: 'completed' }, _sum: { totalAmount: true, serviceFee: true } }),
       this.db.college.count(),
-      this.db.startup.count(),
-      this.db.startup.count({ where: { isVerified: true } }),
+      this.db.campusHub.count(),
+      this.db.campusHub.count(),
     ]);
 
     return {
@@ -382,7 +382,7 @@ export class AdminService {
       orders: { total: totalOrders, active: activeOrders, completed: completedOrders, disputed: disputedOrders },
       revenue: {
         gmv: Number(gmvResult._sum.totalAmount ?? 0),
-        platformFee: Number(gmvResult._sum.platformFee ?? 0),
+        platformFee: Number(gmvResult._sum.serviceFee ?? 0),
       },
       campuses: { total: totalCampuses, active: totalCampuses },
       startups: { total: totalStartups, verified: verifiedStartups },
@@ -430,7 +430,7 @@ export class AdminService {
         where,
         include: {
           adminUser: {
-            include: { user: { select: { email: true, firstName: true, lastName: true } } },
+            include: { user: { select: { id: true, email: true } } },
           },
         },
         orderBy: { createdAt: 'desc' },

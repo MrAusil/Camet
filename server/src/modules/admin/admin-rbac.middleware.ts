@@ -35,7 +35,7 @@ export async function requireAdmin(req: Request, res: Response, next: NextFuncti
       return;
     }
 
-    const db = PrismaService.getInstance().getClient();
+    const db = PrismaService.getInstance().client;
     const adminUser = await db.adminUser.findUnique({
       where: { userId: req.user.id },
     });
@@ -67,7 +67,7 @@ export function requireAdminRole(...roles: AdminRole[]) {
         return;
       }
 
-      const db = PrismaService.getInstance().getClient();
+      const db = PrismaService.getInstance().client;
       const adminUser = await db.adminUser.findUnique({
         where: { userId: req.user.id },
       });
@@ -140,7 +140,7 @@ export function requirePermission(permission: string) {
       }
 
       // Check role permissions table
-      const db = PrismaService.getInstance().getClient();
+      const db = PrismaService.getInstance().client;
       const rolePermission = await db.adminRolePermission.findUnique({
         where: { role_permission: { role: adminUser.role, permission } },
       });

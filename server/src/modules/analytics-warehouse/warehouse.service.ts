@@ -15,7 +15,7 @@ export interface WarehouseEventInput {
 }
 
 export class AnalyticsWarehouseService {
-  private db = PrismaService.getInstance().getClient();
+  private db = PrismaService.getInstance().client;
   private buffer: WarehouseEventInput[] = [];
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   private batchSize = env.WAREHOUSE_BATCH_SIZE;
@@ -66,7 +66,6 @@ export class AnalyticsWarehouseService {
       return batch.length;
     } catch (err) {
       logger.error('Warehouse event flush failed', { error: err, batchId });
-      // Re-queue failed events
       this.buffer.unshift(...batch);
       return 0;
     }
@@ -87,38 +86,40 @@ export class AnalyticsWarehouseService {
       totalOrders, newOrders, completedOrders,
       gmvResult,
       totalSubs, newSubs,
-      totalBoosts, boostRev,
+      totalBoosts,
       totalReferrals, convertedReferrals,
-      totalCampuses, totalStartups, totalApplications, totalMessages,
+      totalCampuses, totalApplications, totalMessages,
     ] = await Promise.all([
       this.db.user.count(),
       this.db.user.count({ where: { createdAt: { gte: dateOnly, lt: nextDay } } }),
-      this.db.user.count({ where: { updatedAt: { gte: dateOnly } } }),
+      this.db.user.count({ where: { status: 'active' } }),
       this.db.service.count(),
       this.db.service.count({ where: { createdAt: { gte: dateOnly, lt: nextDay } } }),
       this.db.order.count(),
       this.db.order.count({ where: { createdAt: { gte: dateOnly, lt: nextDay } } }),
-      this.db.order.count({ where: { status: 'completed', updatedAt: { gte: dateOnly, lt: nextDay } } }),
-      this.db.order.aggregate({ where: { status: 'completed' }, _sum: { totalAmount: true, platformFee: true } }),
+      this.db.order.count({ where: { status: 'completed', completedAt: { gte: dateOnly, lt: nextDay } } }),
+      this.db.order.aggregate({
+        where: { status: 'completed' },
+        _sum: { totalAmount: true, serviceFee: true },
+      }),
       this.db.subscription.count(),
       this.db.subscription.count({ where: { createdAt: { gte: dateOnly, lt: nextDay } } }),
       this.db.boost.count(),
-      this.db.boost.aggregate({ where: { status: 'completed' }, _sum: { cost: true } }),
       this.db.referral.count(),
       this.db.referral.count({ where: { status: 'converted' } }),
       this.db.college.count(),
-      this.db.startup.count(),
       this.db.startupApplication.count(),
       this.db.message.count(),
     ]);
 
     const gmv = Number(gmvResult._sum.totalAmount ?? 0);
-    const platformRevenue = Number(gmvResult._sum.platformFee ?? 0);
-    const boostRevenue = Number(boostRev._sum.cost ?? 0);
+    const platformRevenue = Number(gmvResult._sum.serviceFee ?? 0);
 
-    // Marketplace health: composite score out of 100
     const completionRate = totalOrders > 0 ? completedOrders / totalOrders : 0;
-    const marketplaceHealthScore = Math.min(100, completionRate * 60 + Math.min(gmv / 100000, 20) + Math.min(totalUsers / 1000, 20));
+    const marketplaceHealthScore = Math.min(
+      100,
+      completionRate * 60 + Math.min(gmv / 100000, 20) + Math.min(totalUsers / 1000, 20),
+    );
 
     await this.db.warehouseSnapshot.upsert({
       where: { date: dateOnly },
@@ -129,10 +130,10 @@ export class AnalyticsWarehouseService {
         totalOrders, newOrders, completedOrders,
         gmv, platformRevenue,
         totalSubscriptions: totalSubs, newSubscriptions: newSubs, churnedSubscriptions: 0,
-        totalBoosts, boostRevenue,
+        totalBoosts, boostRevenue: 0,
         totalReferrals, convertedReferrals,
         totalCampuses, activeCampuses: totalCampuses,
-        totalStartups, totalApplications, totalMessages,
+        totalStartups: 0, totalApplications, totalMessages,
         marketplaceHealthScore,
       },
       update: {
@@ -141,10 +142,10 @@ export class AnalyticsWarehouseService {
         totalOrders, newOrders, completedOrders,
         gmv, platformRevenue,
         totalSubscriptions: totalSubs, newSubscriptions: newSubs,
-        totalBoosts, boostRevenue,
+        totalBoosts,
         totalReferrals, convertedReferrals,
         totalCampuses, activeCampuses: totalCampuses,
-        totalStartups, totalApplications, totalMessages,
+        totalApplications, totalMessages,
         marketplaceHealthScore,
       },
     });
@@ -175,7 +176,6 @@ export class AnalyticsWarehouseService {
       where: { eventType, createdAt: { gte: since } },
     });
 
-    // Approximate daily counts with groupBy
     const events = await this.db.warehouseEvent.findMany({
       where: { eventType, createdAt: { gte: since } },
       select: { createdAt: true },

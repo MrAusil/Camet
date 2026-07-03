@@ -44,7 +44,7 @@ function computeQueueScore(priority: ModerationPriority): number {
 }
 
 export class ModerationCaseService {
-  private db = PrismaService.getInstance().getClient();
+  private db = PrismaService.getInstance().client;
   private audit = getAuditService();
 
   // ─── Case CRUD ─────────────────────────────────────────────────────────────

@@ -31,7 +31,7 @@ export interface AuditQueryFilters {
 }
 
 export class AuditService {
-  private db = PrismaService.getInstance().getClient();
+  private db = PrismaService.getInstance().client;
   private enabled = env.AUDIT_LOG_ENABLED;
 
   // ─── Write ─────────────────────────────────────────────────────────────────

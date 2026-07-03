@@ -1,26 +1,24 @@
 import { PrismaService } from '../../common/database/index.js';
 import { logger } from '../../common/logging/index.js';
-import type { CampusRelationshipType } from '@prisma/client';
 
 export class CampusNetworkService {
-  private db = PrismaService.getInstance().getClient();
+  private db = PrismaService.getInstance().client;
 
   // ─── Relationships ─────────────────────────────────────────────────────────
 
   async createRelationship(
     campusAId: number,
     campusBId: number,
-    type: CampusRelationshipType,
+    relationshipType: string,
     metadata?: Record<string, unknown>,
-    initiatedBy?: number,
+    _initiatedBy?: number,
   ): Promise<{ id: number }> {
     if (campusAId === campusBId) throw new Error('Cannot create relationship with itself');
 
-    // Ensure canonical ordering (smaller ID first)
     const [a, b] = campusAId < campusBId ? [campusAId, campusBId] : [campusBId, campusAId];
 
-    const existing = await this.db.campusRelationship.findFirst({
-      where: { campusAId: a, campusBId: b, type },
+    const existing = await this.db.campusRelationship.findUnique({
+      where: { campusAId_campusBId: { campusAId: a, campusBId: b } },
     });
 
     if (existing) throw new Error('Relationship already exists');
@@ -29,28 +27,27 @@ export class CampusNetworkService {
       data: {
         campusAId: a,
         campusBId: b,
-        type,
+        relationshipType,
         metadata: (metadata ?? {}) as never,
-        initiatedBy,
       },
       select: { id: true },
     });
 
-    logger.info(`Campus relationship created: ${a} <-> ${b} [${type}]`);
+    logger.info(`Campus relationship created: ${a} <-> ${b} [${relationshipType}]`);
     return relationship;
   }
 
-  async acceptRelationship(relationshipId: number): Promise<void> {
+  async activateRelationship(relationshipId: number): Promise<void> {
     await this.db.campusRelationship.update({
       where: { id: relationshipId },
-      data: { status: 'active', activatedAt: new Date() },
+      data: { isActive: true },
     });
   }
 
   async deactivateRelationship(relationshipId: number): Promise<void> {
     await this.db.campusRelationship.update({
       where: { id: relationshipId },
-      data: { status: 'inactive' },
+      data: { isActive: false },
     });
   }
 
@@ -58,11 +55,11 @@ export class CampusNetworkService {
     return this.db.campusRelationship.findMany({
       where: {
         OR: [{ campusAId: campusId }, { campusBId: campusId }],
-        status: 'active',
+        isActive: true,
       },
       include: {
-        campusA: { select: { id: true, name: true, slug: true, logoUrl: true } },
-        campusB: { select: { id: true, name: true, slug: true, logoUrl: true } },
+        campusA: { select: { id: true, name: true, slug: true, logo: true } },
+        campusB: { select: { id: true, name: true, slug: true, logo: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -83,8 +80,8 @@ export class CampusNetworkService {
         where: { status: 'active' },
       }),
       this.db.campusRelationship.findMany({
-        where: { status: 'active' },
-        select: { campusAId: true, campusBId: true, type: true },
+        where: { isActive: true },
+        select: { campusAId: true, campusBId: true, relationshipType: true, strength: true },
       }),
     ]);
 
@@ -98,8 +95,8 @@ export class CampusNetworkService {
     const edges = relationships.map((r) => ({
       source: r.campusAId,
       target: r.campusBId,
-      type: r.type,
-      weight: 1,
+      type: r.relationshipType,
+      weight: r.strength,
     }));
 
     return { nodes, edges };
@@ -109,7 +106,7 @@ export class CampusNetworkService {
 
   async getCampusAnalytics(campusId: number, period: 'day' | 'week' | 'month' = 'week'): Promise<{
     latestSnapshot: unknown;
-    growth: unknown;
+    periodGrowth: unknown;
   }> {
     const latest = await this.db.campusAnalytics.findFirst({
       where: { campusId },
@@ -120,12 +117,12 @@ export class CampusNetworkService {
     const since = new Date();
     since.setDate(since.getDate() - daysBack);
 
-    const growth = await this.db.campusAnalytics.findFirst({
+    const periodGrowth = await this.db.campusAnalytics.findFirst({
       where: { campusId, date: { gte: since } },
       orderBy: { date: 'asc' },
     });
 
-    return { latestSnapshot: latest, growth };
+    return { latestSnapshot: latest, periodGrowth };
   }
 
   async generateCampusSnapshot(campusId: number): Promise<void> {
@@ -133,63 +130,64 @@ export class CampusNetworkService {
     today.setHours(0, 0, 0, 0);
 
     const [
-      totalUsers, activeUsers, totalServices, totalOrders, totalRevenue,
-      totalStartups, totalApplications, campusRelationships,
+      newUsers, activeUsers, newServices,
+      ordersPlaced, ordersCompleted, gmvResult,
+      newStartups, applicationsSubmitted, relationships,
     ] = await Promise.all([
-      this.db.profile.count({ where: { collegeId: campusId } }),
+      this.db.profile.count({
+        where: { collegeId: campusId, createdAt: { gte: today } },
+      }),
       this.db.user.count({
         where: { status: 'active', profile: { collegeId: campusId } },
       }),
       this.db.service.count({
-        where: { status: 'published', freelancer: { profile: { collegeId: campusId } } },
+        where: { publishedAt: { gte: today }, freelancer: { profile: { collegeId: campusId } } },
       }),
       this.db.order.count({
-        where: { client: { profile: { collegeId: campusId } } },
+        where: { createdAt: { gte: today } },
+      }),
+      this.db.order.count({
+        where: { status: 'completed', completedAt: { gte: today } },
       }),
       this.db.order.aggregate({
-        where: {
-          status: 'completed',
-          client: { profile: { collegeId: campusId } },
-        },
+        where: { status: 'completed', completedAt: { gte: today } },
         _sum: { totalAmount: true },
       }),
-      this.db.startup.count({ where: { campusHub: { collegeId: campusId } } }),
+      this.db.campusHub.count({
+        where: { college: { id: campusId } },
+      }),
       this.db.startupApplication.count({
-        where: { applicant: { profile: { collegeId: campusId } } },
+        where: { createdAt: { gte: today } },
       }),
       this.db.campusRelationship.count({
         where: {
           OR: [{ campusAId: campusId }, { campusBId: campusId }],
-          status: 'active',
+          isActive: true,
         },
       }),
     ]);
+
+    const networkScore = Math.min(100, relationships * 10 + Math.min(activeUsers * 0.1, 50));
 
     await this.db.campusAnalytics.upsert({
       where: { campusId_date: { campusId, date: today } },
       create: {
         campusId,
         date: today,
-        totalUsers,
+        newUsers,
         activeUsers,
-        newUsers: 0,
-        totalServices,
-        activeServices: totalServices,
-        newServices: 0,
-        totalOrders,
-        newOrders: 0,
-        completedOrders: 0,
-        totalRevenue: Number(totalRevenue._sum.totalAmount ?? 0),
-        platformRevenue: 0,
-        totalStartups,
-        totalApplications,
-        crossCampusOrders: 0,
-        campusRelationships,
+        newServices,
+        ordersPlaced,
+        ordersCompleted,
+        gmv: Number(gmvResult._sum.totalAmount ?? 0),
+        newStartups,
+        applicationsSubmitted,
+        networkScore,
       },
       update: {
-        totalUsers, activeUsers, totalServices, totalOrders,
-        totalRevenue: Number(totalRevenue._sum.totalAmount ?? 0),
-        totalStartups, totalApplications, campusRelationships,
+        newUsers, activeUsers, newServices, ordersPlaced, ordersCompleted,
+        gmv: Number(gmvResult._sum.totalAmount ?? 0),
+        newStartups, applicationsSubmitted, networkScore,
       },
     });
 
@@ -203,8 +201,8 @@ export class CampusNetworkService {
         id: true,
         name: true,
         slug: true,
-        state: true,
-        logoUrl: true,
+        location: true,
+        logo: true,
         _count: {
           select: {
             profiles: true,
@@ -212,7 +210,7 @@ export class CampusNetworkService {
             campusRelationshipsB: true,
           },
         },
-        analytics: { orderBy: { date: 'desc' }, take: 1 },
+        campusAnalytics: { orderBy: { date: 'desc' }, take: 1 },
       },
       orderBy: { name: 'asc' },
     });

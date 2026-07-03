@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authenticate } from '../../api/middlewares/index.js';
+import { authMiddleware as authenticate } from '../../api/middlewares/index.js';
 import { requireAdminRole } from '../admin/admin-rbac.middleware.js';
 import { getSnapshots, getLatestSnapshot, generateSnapshot, getEventStats } from './warehouse.controller.js';
 

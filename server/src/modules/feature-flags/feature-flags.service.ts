@@ -26,7 +26,7 @@ export interface FeatureFlagDef {
 }
 
 export class FeatureFlagsService {
-  private db = PrismaService.getInstance().getClient();
+  private db = PrismaService.getInstance().client;
   private redis = RedisService.getInstance();
   private ttl = env.FEATURE_FLAGS_CACHE_TTL;
 

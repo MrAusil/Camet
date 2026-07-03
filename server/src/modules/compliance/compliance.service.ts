@@ -1,10 +1,10 @@
 import { PrismaService } from '../../common/database/index.js';
 import { queueManager, QUEUE_NAMES } from '../../common/jobs/index.js';
 import { logger } from '../../common/logging/index.js';
-import type { ComplianceRequestType, ComplianceRequestStatus, ConsentType } from '@prisma/client';
+import type { ComplianceRequestType, ComplianceRequestStatus } from '@prisma/client';
 
 export class ComplianceService {
-  private db = PrismaService.getInstance().getClient();
+  private db = PrismaService.getInstance().client;
 
   // ─── GDPR / Data Requests ──────────────────────────────────────────────────
 
@@ -18,7 +18,7 @@ export class ComplianceService {
       where: {
         userId,
         requestType,
-        status: { in: ['pending', 'processing'] },
+        status: { in: ['received', 'in_review'] },
       },
     });
 
@@ -27,7 +27,12 @@ export class ComplianceService {
     }
 
     const request = await this.db.complianceRequest.create({
-      data: { userId, requestType, notes, ipAddress },
+      data: {
+        userId,
+        requestType,
+        reason: notes,
+        metadata: (ipAddress ? { ipAddress } : {}) as never,
+      },
       select: { id: true, uuid: true, status: true },
     });
 
@@ -51,11 +56,11 @@ export class ComplianceService {
         uuid: true,
         requestType: true,
         status: true,
-        notes: true,
+        reason: true,
         processedAt: true,
+        completedAt: true,
         createdAt: true,
-        exportUrl: true,
-        expiresAt: true,
+        exportFileUrl: true,
       },
     });
   }
@@ -70,7 +75,7 @@ export class ComplianceService {
         status: true,
         createdAt: true,
         processedAt: true,
-        expiresAt: true,
+        completedAt: true,
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -80,7 +85,7 @@ export class ComplianceService {
     requestId: number,
     processorId: number,
     action: 'approve' | 'reject',
-    exportUrl?: string,
+    exportFileUrl?: string,
   ): Promise<void> {
     const newStatus: ComplianceRequestStatus = action === 'approve' ? 'completed' : 'rejected';
 
@@ -90,8 +95,9 @@ export class ComplianceService {
         status: newStatus,
         processedBy: processorId,
         processedAt: new Date(),
-        exportUrl,
-        expiresAt: exportUrl ? new Date(Date.now() + 7 * 24 * 3600 * 1000) : undefined,
+        completedAt: action === 'approve' ? new Date() : undefined,
+        exportFileUrl,
+        rejectionNote: action === 'reject' ? 'Request rejected by administrator' : undefined,
       },
     });
 
@@ -117,7 +123,7 @@ export class ComplianceService {
       this.db.complianceRequest.findMany({
         where,
         include: {
-          user: { select: { id: true, email: true, firstName: true, lastName: true } },
+          user: { select: { id: true, email: true } },
           processor: { select: { id: true, email: true } },
         },
         orderBy: { createdAt: 'desc' },
@@ -134,16 +140,16 @@ export class ComplianceService {
 
   async recordConsent(
     userId: number,
-    consentType: ConsentType,
+    consentType: string,
     isGranted: boolean,
     version: string = '1.0',
     ipAddress?: string,
-    userAgent?: string,
+    _userAgent?: string,
   ): Promise<void> {
     await this.db.consentRecord.upsert({
       where: { userId_consentType: { userId, consentType } },
-      create: { userId, consentType, isGranted, version, ipAddress, userAgent },
-      update: { isGranted, version, ipAddress, userAgent, updatedAt: new Date() },
+      create: { userId, consentType, granted: isGranted, version },
+      update: { granted: isGranted, version, metadata: (ipAddress ? { ipAddress } : {}) as never },
     });
 
     logger.info(`Consent recorded: userId=${userId} type=${consentType} granted=${isGranted}`);
@@ -159,7 +165,7 @@ export class ComplianceService {
   async revokeAllConsent(userId: number): Promise<void> {
     await this.db.consentRecord.updateMany({
       where: { userId },
-      data: { isGranted: false },
+      data: { granted: false },
     });
     logger.warn(`All consents revoked for userId=${userId}`);
   }

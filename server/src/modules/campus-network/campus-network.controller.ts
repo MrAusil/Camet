@@ -1,7 +1,6 @@
 import type { Request, Response } from 'express';
 import { StatusCodes } from 'http-status-codes';
 import { CampusNetworkService } from './campus-network.service.js';
-import type { CampusRelationshipType } from '@prisma/client';
 
 const service = new CampusNetworkService();
 
@@ -29,17 +28,17 @@ export async function getCampusRelationships(req: Request, res: Response): Promi
 }
 
 export async function createRelationship(req: Request, res: Response): Promise<void> {
-  const { campusAId, campusBId, type, metadata } = req.body as {
+  const { campusAId, campusBId, relationshipType, metadata } = req.body as {
     campusAId: number;
     campusBId: number;
-    type: CampusRelationshipType;
+    relationshipType: string;
     metadata?: Record<string, unknown>;
   };
 
   const data = await service.createRelationship(
     campusAId,
     campusBId,
-    type,
+    relationshipType,
     metadata,
     req.user?.id,
   );
@@ -47,9 +46,9 @@ export async function createRelationship(req: Request, res: Response): Promise<v
   res.status(StatusCodes.CREATED).json({ success: true, data });
 }
 
-export async function acceptRelationship(req: Request, res: Response): Promise<void> {
-  await service.acceptRelationship(parseInt(req.params.id));
-  res.json({ success: true, message: 'Relationship accepted' });
+export async function activateRelationship(req: Request, res: Response): Promise<void> {
+  await service.activateRelationship(parseInt(req.params.id));
+  res.json({ success: true, message: 'Relationship activated' });
 }
 
 export async function deactivateRelationship(req: Request, res: Response): Promise<void> {
@@ -59,7 +58,7 @@ export async function deactivateRelationship(req: Request, res: Response): Promi
 
 export async function getCampusAnalytics(req: Request, res: Response): Promise<void> {
   const campusId = parseInt(req.params.campusId);
-  const { period } = req.query as { period?: 'day' | 'week' | 'month' };
+  const period = (req.query.period as string | undefined) as 'day' | 'week' | 'month' | undefined;
   const data = await service.getCampusAnalytics(campusId, period ?? 'week');
   res.json({ success: true, data });
 }

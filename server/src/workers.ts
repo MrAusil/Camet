@@ -25,7 +25,7 @@ const notificationWorker = queueManager.createWorker<NotificationJobData>(
   QUEUE_NAMES.NOTIFICATIONS,
   async (job) => {
     const { userId, type, title, body, actionUrl } = job.data;
-    const db = PrismaService.getInstance().getClient();
+    const db = PrismaService.getInstance().client;
 
     await db.notification.create({
       data: {
@@ -132,7 +132,7 @@ const dataExportWorker = queueManager.createWorker<DataExportJobData>(
   QUEUE_NAMES.DATA_EXPORTS,
   async (job) => {
     const { complianceRequestId, userId, requestType } = job.data;
-    const db = PrismaService.getInstance().getClient();
+    const db = PrismaService.getInstance().client;
 
     logger.info(`Processing data export: requestId=${complianceRequestId} userId=${userId} type=${requestType}`);
 

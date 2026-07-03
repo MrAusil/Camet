@@ -17,7 +17,7 @@ const CACHE_PREFIX = 'platform:setting:';
 const DEFAULT_TTL = env.FEATURE_FLAGS_CACHE_TTL;
 
 export class PlatformSettingsService {
-  private db = PrismaService.getInstance().getClient();
+  private db = PrismaService.getInstance().client;
   private redis = RedisService.getInstance();
 
   // ─── Get Setting ───────────────────────────────────────────────────────────

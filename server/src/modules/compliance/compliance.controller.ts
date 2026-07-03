@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { StatusCodes } from 'http-status-codes';
 import { ComplianceService } from './compliance.service.js';
-import type { ComplianceRequestType, ComplianceRequestStatus, ConsentType } from '@prisma/client';
+import type { ComplianceRequestType, ComplianceRequestStatus } from '@prisma/client';
 
 const service = new ComplianceService();
 
@@ -29,7 +29,11 @@ export async function getRequestStatus(req: Request, res: Response): Promise<voi
 }
 
 export async function listAllRequests(req: Request, res: Response): Promise<void> {
-  const { status, requestType, page, limit } = req.query as Record<string, string>;
+  const status = req.query.status as string | undefined;
+  const requestType = req.query.requestType as string | undefined;
+  const page = req.query.page as string | undefined;
+  const limit = req.query.limit as string | undefined;
+
   const data = await service.listRequests({
     status: status as ComplianceRequestStatus | undefined,
     requestType: requestType as ComplianceRequestType | undefined,
@@ -41,14 +45,14 @@ export async function listAllRequests(req: Request, res: Response): Promise<void
 
 export async function processRequest(req: Request, res: Response): Promise<void> {
   const requestId = parseInt(req.params.id);
-  const { action, exportUrl } = req.body as { action: 'approve' | 'reject'; exportUrl?: string };
-  await service.processRequest(requestId, req.user!.id, action, exportUrl);
+  const { action, exportFileUrl } = req.body as { action: 'approve' | 'reject'; exportFileUrl?: string };
+  await service.processRequest(requestId, req.user!.id, action, exportFileUrl);
   res.json({ success: true, message: `Request ${action}d` });
 }
 
 export async function recordConsent(req: Request, res: Response): Promise<void> {
   const { consentType, isGranted, version } = req.body as {
-    consentType: ConsentType;
+    consentType: string;
     isGranted: boolean;
     version?: string;
   };

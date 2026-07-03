@@ -1,9 +1,9 @@
 import { Router } from 'express';
-import { authenticate } from '../../api/middlewares/index.js';
+import { authMiddleware as authenticate } from '../../api/middlewares/index.js';
 import { requireAdminRole } from '../admin/admin-rbac.middleware.js';
 import {
   getNetwork, getAllCampusStats, getCampusRelationships, createRelationship,
-  acceptRelationship, deactivateRelationship, getCampusAnalytics, generateSnapshot,
+  activateRelationship, deactivateRelationship, getCampusAnalytics, generateSnapshot,
 } from './campus-network.controller.js';
 
 const router = Router();
@@ -16,7 +16,7 @@ router.get('/:campusId/analytics', getCampusAnalytics);
 
 // Admin
 router.post('/relationships', authenticate, requireAdminRole('operations_admin'), createRelationship);
-router.patch('/relationships/:id/accept', authenticate, requireAdminRole('operations_admin'), acceptRelationship);
+router.patch('/relationships/:id/activate', authenticate, requireAdminRole('operations_admin'), activateRelationship);
 router.patch('/relationships/:id/deactivate', authenticate, requireAdminRole('operations_admin'), deactivateRelationship);
 router.post('/:campusId/snapshot', authenticate, requireAdminRole('operations_admin'), generateSnapshot);
 

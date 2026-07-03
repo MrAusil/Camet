@@ -19,7 +19,7 @@ export interface CreateExperimentInput {
 }
 
 export class ExperimentsService {
-  private db = PrismaService.getInstance().getClient();
+  private db = PrismaService.getInstance().client;
 
   async createExperiment(input: CreateExperimentInput): Promise<{ id: number; uuid: string }> {
     const totalSplit = input.variants.reduce((sum, v) => sum + v.trafficSplit, 0);

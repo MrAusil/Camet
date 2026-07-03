@@ -37,7 +37,7 @@ export interface RankingScoreBreakdown {
 }
 
 export class RankingService {
-  private db = PrismaService.getInstance().getClient();
+  private db = PrismaService.getInstance().client;
 
   private async getWeights(entityType: RankingEntityType): Promise<RankingWeights> {
     const config = await this.db.rankingConfig.findFirst({

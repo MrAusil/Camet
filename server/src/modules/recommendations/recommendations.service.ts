@@ -12,7 +12,7 @@ export interface RecommendedItem {
 const CACHE_TTL = 1800; // 30 minutes
 
 export class RecommendationsService {
-  private db = PrismaService.getInstance().getClient();
+  private db = PrismaService.getInstance().client;
   private redis = RedisService.getInstance();
 
   // ─── Signal Extraction ────────────────────────────────────────────────────

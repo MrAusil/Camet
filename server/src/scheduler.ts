@@ -40,7 +40,7 @@ export function initScheduler(): void {
   cron.schedule('0 * * * *', async () => {
     logger.info('[Scheduler] Checking subscription expiry');
     try {
-      const db = PrismaService.getInstance().getClient();
+      const db = PrismaService.getInstance().client;
       const expired = await db.subscription.findMany({
         where: {
           status: 'active',
@@ -68,7 +68,7 @@ export function initScheduler(): void {
   // Boost expiry check — every 30 minutes
   cron.schedule('*/30 * * * *', async () => {
     try {
-      const db = PrismaService.getInstance().getClient();
+      const db = PrismaService.getInstance().client;
       await db.boost.updateMany({
         where: {
           status: 'active',
@@ -85,7 +85,7 @@ export function initScheduler(): void {
   cron.schedule('0 3 * * *', async () => {
     logger.info('[Scheduler] Warming recommendation cache for active users');
     try {
-      const db = PrismaService.getInstance().getClient();
+      const db = PrismaService.getInstance().client;
       const activeUsers = await db.user.findMany({
         where: { status: 'active' },
         select: { id: true },
@@ -108,7 +108,7 @@ export function initScheduler(): void {
   // Escrow auto-release — hourly
   cron.schedule('15 * * * *', async () => {
     try {
-      const db = PrismaService.getInstance().getClient();
+      const db = PrismaService.getInstance().client;
       const releasable = await db.escrow.findMany({
         where: {
           status: 'locked',
@@ -138,7 +138,7 @@ export function initScheduler(): void {
   cron.schedule('0 1 * * *', async () => {
     logger.info('[Scheduler] Generating campus analytics snapshots');
     try {
-      const db = PrismaService.getInstance().getClient();
+      const db = PrismaService.getInstance().client;
       const campuses = await db.college.findMany({
         where: { status: 'active' },
         select: { id: true },

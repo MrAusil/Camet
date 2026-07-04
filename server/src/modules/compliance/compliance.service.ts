@@ -18,7 +18,7 @@ export class ComplianceService {
       where: {
         userId,
         requestType,
-        status: { in: ['received', 'in_review'] },
+        status: { in: ['received', 'processing'] as const },
       },
     });
 
@@ -146,10 +146,9 @@ export class ComplianceService {
     ipAddress?: string,
     _userAgent?: string,
   ): Promise<void> {
-    await this.db.consentRecord.upsert({
-      where: { userId_consentType: { userId, consentType } },
-      create: { userId, consentType, granted: isGranted, version },
-      update: { granted: isGranted, version, metadata: (ipAddress ? { ipAddress } : {}) as never },
+    await this.db.consentRecord.deleteMany({ where: { userId, consentType } });
+    await this.db.consentRecord.create({
+      data: { userId, consentType, granted: isGranted, version, ipAddress },
     });
 
     logger.info(`Consent recorded: userId=${userId} type=${consentType} granted=${isGranted}`);
@@ -180,7 +179,7 @@ export class ComplianceService {
     expiresAt?: Date,
   ): Promise<{ id: number }> {
     const hold = await this.db.legalHold.create({
-      data: { userId, issuedBy, reason, caseReference, expiresAt },
+      data: { userId, issuedBy, reason, metadata: (caseReference ? { caseReference, expiresAt } : {}) as never },
       select: { id: true },
     });
 
@@ -191,14 +190,14 @@ export class ComplianceService {
   async releaseLegalHold(holdId: number, releasedBy: number, notes?: string): Promise<void> {
     await this.db.legalHold.update({
       where: { id: holdId },
-      data: { isActive: false, releasedBy, releasedAt: new Date(), releaseNotes: notes },
+      data: { releasedBy, releasedAt: new Date(), metadata: (notes ? { releaseNotes: notes } : {}) as never },
     });
     logger.info(`Legal hold released: holdId=${holdId}`);
   }
 
   async getUserLegalHolds(userId: number): Promise<unknown[]> {
     return this.db.legalHold.findMany({
-      where: { userId, isActive: true },
+      where: { userId, releasedAt: null },
       orderBy: { createdAt: 'desc' },
     });
   }

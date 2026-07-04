@@ -38,8 +38,9 @@ const service = new RankingService();
  *         description: Top ranked entities
  */
 export async function getTopRanked(req: Request, res: Response): Promise<void> {
-  const entityType = req.params.entityType as RankingEntityType;
-  const { campusId, limit } = req.query as { campusId?: string; limit?: string };
+  const entityType = (req.params['entityType'] ?? '') as RankingEntityType;
+  const campusId = req.query['campusId'] as string | undefined;
+  const limit = req.query['limit'] as string | undefined;
 
   const data = await service.getTopRanked(
     entityType,
@@ -72,8 +73,8 @@ export async function getTopRanked(req: Request, res: Response): Promise<void> {
  *         description: Entity rank and score breakdown
  */
 export async function getEntityRank(req: Request, res: Response): Promise<void> {
-  const entityType = req.params.entityType as RankingEntityType;
-  const entityId = parseInt(req.params.entityId);
+  const entityType = (req.params['entityType'] ?? '') as RankingEntityType;
+  const entityId = parseInt(String(req.params['entityId'] ?? '0'));
   const data = await service.getEntityRank(entityType, entityId);
 
   if (!data) {
@@ -107,8 +108,8 @@ export async function getEntityRank(req: Request, res: Response): Promise<void> 
  *         description: Recompute triggered
  */
 export async function triggerRecompute(req: Request, res: Response): Promise<void> {
-  const entityType = req.params.entityType as RankingEntityType;
-  const campusId = req.query.campusId ? parseInt(req.query.campusId as string) : undefined;
+  const entityType = (req.params['entityType'] ?? '') as RankingEntityType;
+  const campusId = req.query['campusId'] ? parseInt(req.query['campusId'] as string) : undefined;
 
   if (entityType === 'service') {
     const result = await service.recomputeAllServices(campusId);

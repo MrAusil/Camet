@@ -91,12 +91,12 @@ export class ModerationCaseService {
     return this.db.moderationCase.findUniqueOrThrow({
       where: { id: caseId },
       include: {
-        reporter: { select: { id: true, email: true, firstName: true, lastName: true } },
-        assignee: { select: { id: true, email: true, firstName: true, lastName: true } },
+        reporter: { select: { id: true, email: true,  lastName: true } },
+        assignee: { select: { id: true, email: true,  lastName: true } },
         evidence: { orderBy: { createdAt: 'asc' } },
         notes: {
           orderBy: { createdAt: 'desc' },
-          include: { author: { select: { id: true, email: true, firstName: true, lastName: true } } },
+          include: { author: { select: { id: true, email: true,  lastName: true } } },
         },
         escalations: {
           orderBy: { createdAt: 'desc' },
@@ -140,8 +140,8 @@ export class ModerationCaseService {
       this.db.moderationCase.findMany({
         where,
         include: {
-          reporter: { select: { id: true, email: true, firstName: true, lastName: true } },
-          assignee: { select: { id: true, email: true, firstName: true, lastName: true } },
+          reporter: { select: { id: true, email: true,  lastName: true } },
+          assignee: { select: { id: true, email: true,  lastName: true } },
           _count: { select: { evidence: true, notes: true } },
         },
         orderBy: [{ priority: 'desc' }, { createdAt: 'desc' }],

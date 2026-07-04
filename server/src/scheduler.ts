@@ -2,8 +2,8 @@ import cron from 'node-cron';
 import { logger } from './common/logging/index.js';
 import { queueManager, QUEUE_NAMES } from './common/jobs/index.js';
 import { getWarehouseService } from './modules/analytics-warehouse/warehouse.service.js';
-import { v4 as uuidv4 } from 'uuid';
 import { PrismaService } from './common/database/index.js';
+
 
 const warehouse = getWarehouseService();
 
@@ -43,7 +43,7 @@ export function initScheduler(): void {
       const db = PrismaService.getInstance().client;
       const expired = await db.subscription.findMany({
         where: {
-          status: 'active',
+          status: 'sub_active',
           expiresAt: { lte: new Date() },
         },
         select: { id: true, userId: true, plan: true },
@@ -53,7 +53,7 @@ export function initScheduler(): void {
       for (const sub of expired) {
         await db.subscription.update({
           where: { id: sub.id },
-          data: { status: 'expired' },
+          data: { status: 'sub_expired' },
         });
       }
 
@@ -71,10 +71,10 @@ export function initScheduler(): void {
       const db = PrismaService.getInstance().client;
       await db.boost.updateMany({
         where: {
-          status: 'active',
+          status: 'boost_active',
           endsAt: { lte: new Date() },
         },
-        data: { status: 'completed' },
+        data: { status: 'boost_completed' },
       });
     } catch (err) {
       logger.error('[Scheduler] Boost expiry check failed', { error: err });
@@ -112,7 +112,7 @@ export function initScheduler(): void {
       const releasable = await db.escrow.findMany({
         where: {
           status: 'locked',
-          autoReleasedAt: { lte: new Date() },
+          expiresAt: { lte: new Date() },
         },
         select: { id: true, orderId: true },
         take: 100,

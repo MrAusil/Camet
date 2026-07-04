@@ -112,7 +112,7 @@ export class ExperimentsService {
     // Assign variant by traffic split
     const rand = (userId * 31 + experimentId * 17) % 1000 / 1000;
     let cumulative = 0;
-    let selectedVariant = experiment.variants[0];
+    let selectedVariant: typeof experiment.variants[0] | undefined = experiment.variants[0];
 
     for (const variant of experiment.variants) {
       cumulative += variant.trafficSplit;
@@ -121,6 +121,8 @@ export class ExperimentsService {
         break;
       }
     }
+
+    if (!selectedVariant) return null;
 
     await this.db.experimentAssignment.create({
       data: { experimentId, variantId: selectedVariant.id, userId },

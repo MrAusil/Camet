@@ -34,7 +34,7 @@ export async function listReports(req: Request, res: Response, next: NextFunctio
 export async function getReport(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     requireAdmin(req);
-    const data = await svc.getReport(Number(req.params.id));
+    const data = await svc.getReport(Number(req.params['id'] ?? '0'));
     ApiResponse.success(res, data);
   } catch (e) { next(e); }
 }
@@ -42,7 +42,7 @@ export async function getReport(req: Request, res: Response, next: NextFunction)
 export async function resolveReport(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     requireAdmin(req);
-    const data = await svc.resolveReport(Number(req.params.id), req.user!.id, req.body as {
+    const data = await svc.resolveReport(Number(req.params['id'] ?? '0'), req.user!.id, req.body as {
       status: 'resolved' | 'dismissed'; resolution: string; action?: string;
     });
     ApiResponse.success(res, data);

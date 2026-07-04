@@ -164,6 +164,18 @@ const complianceWorker = queueManager.createWorker(
 
 // ─── Graceful Shutdown ────────────────────────────────────────────────────────
 
+// Collect all workers to keep them alive and avoid noUnusedLocals errors
+const allWorkers = [
+  notificationWorker,
+  emailWorker,
+  rankingWorker,
+  recommendationWorker,
+  analyticsWorker,
+  warehouseWorker,
+  dataExportWorker,
+  complianceWorker,
+];
+
 async function shutdown(): Promise<void> {
   logger.info('Worker server shutting down...');
   await warehouse.flush();
@@ -177,8 +189,5 @@ process.on('SIGTERM', shutdown);
 process.on('SIGINT', shutdown);
 
 logger.info('CAMET Worker Server started', {
-  workers: [
-    'notifications', 'emails', 'ranking', 'recommendations',
-    'analytics', 'warehouse', 'data-exports', 'compliance',
-  ],
+  workers: allWorkers.map((w) => w.name),
 });

@@ -24,13 +24,13 @@ export class PlatformSettingsService {
 
   async get(key: string): Promise<unknown> {
     const cacheKey = `${CACHE_PREFIX}${key}`;
-    const cached = await this.redis.get(cacheKey);
+    const cached = await this.redis.client.get(cacheKey);
     if (cached) return JSON.parse(cached);
 
     const setting = await this.db.platformSetting.findUnique({ where: { key } });
     if (!setting) return null;
 
-    await this.redis.set(cacheKey, JSON.stringify(setting.value), DEFAULT_TTL);
+    await this.redis.client.set(cacheKey, JSON.stringify(setting.value), DEFAULT_TTL);
     return setting.value;
   }
 
@@ -99,7 +99,7 @@ export class PlatformSettingsService {
     });
 
     // Invalidate cache
-    await this.redis.del(`${CACHE_PREFIX}${key}`);
+    await this.redis.client.del(`${CACHE_PREFIX}${key}`);
 
     logger.info(`Platform setting updated: ${key}`, { updatedBy: meta.updatedBy });
 
@@ -116,7 +116,7 @@ export class PlatformSettingsService {
 
   async delete(key: string): Promise<void> {
     await this.db.platformSetting.delete({ where: { key } });
-    await this.redis.del(`${CACHE_PREFIX}${key}`);
+    await this.redis.client.del(`${CACHE_PREFIX}${key}`);
     logger.info(`Platform setting deleted: ${key}`);
   }
 

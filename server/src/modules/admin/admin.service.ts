@@ -147,7 +147,7 @@ export class AdminService {
     const [items, total] = await Promise.all([
       this.db.adminUser.findMany({
         where,
-        include: { user: { select: { id: true, email: true, firstName: true, lastName: true } } },
+        include: { user: { select: { id: true, email: true } } },
         orderBy: { createdAt: 'desc' },
         skip,
         take: limit,
@@ -174,8 +174,7 @@ export class AdminService {
         ? {
             OR: [
               { email: { contains: filters.search, mode: 'insensitive' as const } },
-              { firstName: { contains: filters.search, mode: 'insensitive' as const } },
-              { lastName: { contains: filters.search, mode: 'insensitive' as const } },
+              { profile: { username: { contains: filters.search, mode: 'insensitive' as const } } },
             ],
           }
         : {}),
@@ -195,19 +194,17 @@ export class AdminService {
         select: {
           id: true,
           email: true,
-          firstName: true,
-          lastName: true,
           role: true,
           status: true,
-          isEmailVerified: true,
+          isVerified: true,
           createdAt: true,
           profile: {
             select: { college: { select: { id: true, name: true } }, skills: true },
           },
           _count: {
             select: {
-              ordersAsClient: true,
-              ordersAsFreelancer: true,
+              ordersBuying: true,
+              ordersSelling: true,
               services: true,
             },
           },
@@ -228,20 +225,18 @@ export class AdminService {
       select: {
         id: true,
         email: true,
-        firstName: true,
-        lastName: true,
         role: true,
         status: true,
-        isEmailVerified: true,
+        isVerified: true,
         createdAt: true,
         updatedAt: true,
         profile: true,
-        wallet: { select: { balance: true, heldBalance: true, currency: true } },
+        wallet: { select: { availableBalance: true, pendingBalance: true, currency: true } },
         subscription: { select: { plan: true, status: true, expiresAt: true } },
         _count: {
           select: {
-            ordersAsClient: true,
-            ordersAsFreelancer: true,
+            ordersBuying: true,
+            ordersSelling: true,
             services: true,
             reviewsGiven: true,
             reviewsReceived: true,
@@ -367,7 +362,7 @@ export class AdminService {
       this.db.service.count({ where: { status: 'published' } }),
       this.db.service.count({ where: { createdAt: { gte: today } } }),
       this.db.order.count(),
-      this.db.order.count({ where: { status: { in: ['pending', 'in_progress', 'delivered'] } } }),
+      this.db.order.count({ where: { status: { in: ['active', 'revision_requested', 'submitted'] } } }),
       this.db.order.count({ where: { status: 'completed' } }),
       this.db.order.count({ where: { status: 'disputed' } }),
       this.db.order.aggregate({ where: { status: 'completed' }, _sum: { totalAmount: true, serviceFee: true } }),

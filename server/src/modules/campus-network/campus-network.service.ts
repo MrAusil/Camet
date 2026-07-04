@@ -141,7 +141,7 @@ export class CampusNetworkService {
         where: { status: 'active', profile: { collegeId: campusId } },
       }),
       this.db.service.count({
-        where: { publishedAt: { gte: today }, freelancer: { profile: { collegeId: campusId } } },
+        where: { publishedAt: { gte: today }, owner: { profile: { collegeId: campusId } } },
       }),
       this.db.order.count({
         where: { createdAt: { gte: today } },
@@ -157,7 +157,7 @@ export class CampusNetworkService {
         where: { college: { id: campusId } },
       }),
       this.db.startupApplication.count({
-        where: { createdAt: { gte: today } },
+        where: { appliedAt: { gte: today } },
       }),
       this.db.campusRelationship.count({
         where: {

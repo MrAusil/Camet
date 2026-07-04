@@ -51,7 +51,7 @@ export async function evaluateFlag(req: Request, res: Response): Promise<void> {
   const { key } = req.params;
   const isEnabled = await service.isEnabled(key, {
     userId: req.user?.id,
-    campusId: req.user?.campusId,
+    campusId: (req.user as unknown as Record<string,unknown>)?.['campusId'] as number | undefined,
     role: req.user?.role,
   });
   res.json({ success: true, data: { key, isEnabled } });

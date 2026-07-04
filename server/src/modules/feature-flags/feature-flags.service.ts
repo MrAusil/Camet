@@ -125,7 +125,7 @@ export class FeatureFlagsService {
 
   async getFlag(key: string): Promise<FeatureFlagDef | null> {
     const cacheKey = `${CACHE_PREFIX}${key}`;
-    const cached = await this.redis.get(cacheKey);
+    const cached = await this.redis.client.get(cacheKey);
     if (cached) return JSON.parse(cached) as FeatureFlagDef;
 
     const flag = await this.db.featureFlag.findUnique({ where: { key } });
@@ -142,12 +142,12 @@ export class FeatureFlagsService {
       environment: flag.environment,
     };
 
-    await this.redis.set(cacheKey, JSON.stringify(def), this.ttl);
+    await this.redis.client.setex(cacheKey, this.TTL, JSON.stringify(def));
     return def;
   }
 
   async getAllFlags(): Promise<FeatureFlagDef[]> {
-    const cached = await this.redis.get(CACHE_ALL);
+    const cached = await this.redis.client.get(CACHE_ALL);
     if (cached) return JSON.parse(cached) as FeatureFlagDef[];
 
     const flags = await this.db.featureFlag.findMany({ orderBy: { key: 'asc' } });
@@ -162,7 +162,7 @@ export class FeatureFlagsService {
       environment: f.environment,
     }));
 
-    await this.redis.set(CACHE_ALL, JSON.stringify(defs), this.ttl);
+    await this.redis.client.set(CACHE_ALL, JSON.stringify(defs), this.ttl);
     return defs;
   }
 
@@ -251,7 +251,7 @@ export class FeatureFlagsService {
   }
 
   private async invalidateCache(key: string): Promise<void> {
-    await this.redis.del(`${CACHE_PREFIX}${key}`);
-    await this.redis.del(CACHE_ALL);
+    await this.redis.client.del(`${CACHE_PREFIX}${key}`);
+    await this.redis.client.del(CACHE_ALL);
   }
 }

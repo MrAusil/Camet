@@ -29,7 +29,7 @@ const service = new RecommendationsService();
  *         description: Recommended services
  */
 export async function recommendServices(req: Request, res: Response): Promise<void> {
-  const limit = parseInt((req.query.limit as string) ?? '20');
+  const limit = parseInt((req.query['limit'] as string | undefined) ?? '20');
   const data = await service.recommendServices(req.user!.id, limit);
   res.json({ success: true, data, count: data.length });
 }
@@ -53,7 +53,7 @@ export async function recommendServices(req: Request, res: Response): Promise<vo
  *         description: Recommended freelancers
  */
 export async function recommendFreelancers(req: Request, res: Response): Promise<void> {
-  const limit = parseInt((req.query.limit as string) ?? '20');
+  const limit = parseInt((req.query['limit'] as string | undefined) ?? '20');
   const data = await service.recommendFreelancers(req.user!.id, limit);
   res.json({ success: true, data, count: data.length });
 }
@@ -77,7 +77,7 @@ export async function recommendFreelancers(req: Request, res: Response): Promise
  *         description: Recommended startups
  */
 export async function recommendStartups(req: Request, res: Response): Promise<void> {
-  const limit = parseInt((req.query.limit as string) ?? '10');
+  const limit = parseInt((req.query['limit'] as string | undefined) ?? '10');
   const data = await service.recommendStartups(req.user!.id, limit);
   res.json({ success: true, data, count: data.length });
 }
@@ -101,7 +101,7 @@ export async function recommendStartups(req: Request, res: Response): Promise<vo
  *         description: Recommended collaborators
  */
 export async function recommendCollaborators(req: Request, res: Response): Promise<void> {
-  const limit = parseInt((req.query.limit as string) ?? '10');
+  const limit = parseInt((req.query['limit'] as string | undefined) ?? '10');
   const data = await service.recommendCollaborators(req.user!.id, limit);
   res.json({ success: true, data, count: data.length });
 }

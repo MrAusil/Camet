@@ -24,15 +24,15 @@ export async function getMyRequests(req: Request, res: Response): Promise<void> 
 }
 
 export async function getRequestStatus(req: Request, res: Response): Promise<void> {
-  const data = await service.getRequestStatus(parseInt(req.params.id), req.user!.id);
+  const data = await service.getRequestStatus(parseInt(req.params['id'] ?? ''), req.user!.id);
   res.json({ success: true, data });
 }
 
 export async function listAllRequests(req: Request, res: Response): Promise<void> {
-  const status = req.query.status as string | undefined;
-  const requestType = req.query.requestType as string | undefined;
-  const page = req.query.page as string | undefined;
-  const limit = req.query.limit as string | undefined;
+  const status = req.query['status'] as string | undefined;
+  const requestType = req.query['requestType'] as string | undefined;
+  const page = req.query['page'] as string | undefined;
+  const limit = req.query['limit'] as string | undefined;
 
   const data = await service.listRequests({
     status: status as ComplianceRequestStatus | undefined,
@@ -44,7 +44,7 @@ export async function listAllRequests(req: Request, res: Response): Promise<void
 }
 
 export async function processRequest(req: Request, res: Response): Promise<void> {
-  const requestId = parseInt(req.params.id);
+  const requestId = parseInt(req.params['id'] ?? '');
   const { action, exportFileUrl } = req.body as { action: 'approve' | 'reject'; exportFileUrl?: string };
   await service.processRequest(requestId, req.user!.id, action, exportFileUrl);
   res.json({ success: true, message: `Request ${action}d` });
@@ -84,6 +84,6 @@ export async function createLegalHold(req: Request, res: Response): Promise<void
 
 export async function releaseLegalHold(req: Request, res: Response): Promise<void> {
   const { notes } = req.body as { notes?: string };
-  await service.releaseLegalHold(parseInt(req.params.id), req.user!.id, notes);
+  await service.releaseLegalHold(parseInt(req.params['id'] ?? ''), req.user!.id, notes);
   res.json({ success: true, message: 'Legal hold released' });
 }

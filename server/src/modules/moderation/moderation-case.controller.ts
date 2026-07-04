@@ -88,7 +88,7 @@ export async function listCases(req: Request, res: Response): Promise<void> {
  *         description: Case details with evidence and history
  */
 export async function getCase(req: Request, res: Response): Promise<void> {
-  const caseId = parseInt(req.params.id);
+  const caseId = parseInt(String(req.params['id'] ?? '0'));
   const data = await service.getCase(caseId);
   res.json({ success: true, data });
 }
@@ -169,7 +169,7 @@ export async function createCase(req: Request, res: Response): Promise<void> {
  *         description: Case assigned
  */
 export async function assignCase(req: Request, res: Response): Promise<void> {
-  const caseId = parseInt(req.params.id);
+  const caseId = parseInt(String(req.params['id'] ?? '0'));
   const { assignedTo } = req.body as { assignedTo: number };
   await service.assignCase(caseId, assignedTo, req.user?.id);
   res.json({ success: true, message: 'Case assigned' });
@@ -206,7 +206,7 @@ export async function assignCase(req: Request, res: Response): Promise<void> {
  *         description: Case escalated
  */
 export async function escalateCase(req: Request, res: Response): Promise<void> {
-  const caseId = parseInt(req.params.id);
+  const caseId = parseInt(String(req.params['id'] ?? '0'));
   const { reason, escalatedTo } = req.body as { reason: string; escalatedTo?: number };
   await service.escalateCase(caseId, reason, req.user!.id, escalatedTo);
   res.json({ success: true, message: 'Case escalated' });
@@ -243,7 +243,7 @@ export async function escalateCase(req: Request, res: Response): Promise<void> {
  *         description: Case resolved
  */
 export async function resolveCase(req: Request, res: Response): Promise<void> {
-  const caseId = parseInt(req.params.id);
+  const caseId = parseInt(String(req.params['id'] ?? '0'));
   const { resolution, resolutionCode } = req.body as { resolution: string; resolutionCode: string };
   await service.resolveCase(caseId, resolution, resolutionCode, req.user?.id);
   res.json({ success: true, message: 'Case resolved' });
@@ -278,7 +278,7 @@ export async function resolveCase(req: Request, res: Response): Promise<void> {
  *         description: Case dismissed
  */
 export async function dismissCase(req: Request, res: Response): Promise<void> {
-  const caseId = parseInt(req.params.id);
+  const caseId = parseInt(String(req.params['id'] ?? '0'));
   const { reason } = req.body as { reason: string };
   await service.dismissCase(caseId, reason, req.user?.id);
   res.json({ success: true, message: 'Case dismissed' });
@@ -315,7 +315,7 @@ export async function dismissCase(req: Request, res: Response): Promise<void> {
  *         description: Note added
  */
 export async function addNote(req: Request, res: Response): Promise<void> {
-  const caseId = parseInt(req.params.id);
+  const caseId = parseInt(String(req.params['id'] ?? '0'));
   const { content, isInternal = true } = req.body as { content: string; isInternal?: boolean };
   await service.addNote(caseId, req.user!.id, content, isInternal);
   res.status(StatusCodes.CREATED).json({ success: true, message: 'Note added' });
@@ -357,7 +357,7 @@ export async function addNote(req: Request, res: Response): Promise<void> {
  *         description: Evidence added
  */
 export async function addEvidence(req: Request, res: Response): Promise<void> {
-  const caseId = parseInt(req.params.id);
+  const caseId = parseInt(String(req.params['id'] ?? '0'));
   const { evidenceType, content, fileUrl, fileName } = req.body as {
     evidenceType: ModerationEvidenceType;
     content: string;
